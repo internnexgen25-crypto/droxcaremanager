@@ -51,8 +51,9 @@ export function getAppUrl(): string {
 }
 
 export function getSupabasePublicEnv() {
+  const clean = (v?: string) => (v ?? "").trim().replace(/^['"]|['"]$/g, "");
   return {
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+    url: clean(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    anonKey: clean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   };
 }

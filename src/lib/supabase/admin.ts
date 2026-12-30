@@ -6,7 +6,9 @@ export function createAdminSupabaseClient() {
     return null;
   }
   const { url } = getSupabasePublicEnv();
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "");
 
   return createClient(url, serviceKey, {
     auth: {
