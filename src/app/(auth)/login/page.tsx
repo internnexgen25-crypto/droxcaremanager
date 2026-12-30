@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isFirebaseConfigured, isSupabaseConfigured } from "@/lib/env";
 import { getSessionContext } from "@/lib/auth/session";
 import { getPostAuthRedirect } from "@/lib/auth/redirects";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -38,6 +37,7 @@ export default async function LoginPage({
   }>;
 }) {
   const configured = isSupabaseConfigured();
+  const firebaseConfigured = isFirebaseConfigured();
   const params = await searchParams;
   const isDisabledParam = params.error === "account_disabled";
 
@@ -58,22 +58,12 @@ export default async function LoginPage({
   return (
     <AuthShell
       title="Sign in to your workspace"
-      description="Enter your credentials to access Droxcare Manager Portal."
+      description="Enter your Droxcare HR credentials to access Droxcare Manager Portal."
       supabaseConfigured={configured}
-      footer={
-        <>
-          Need an account?{" "}
-          <Link
-            href="/signup"
-            className="font-medium text-[#FF5800] hover:underline dark:text-[#FFAC80]"
-          >
-            Create one
-          </Link>
-        </>
-      }
     >
       <LoginForm
         supabaseConfigured={configured}
+        firebaseConfigured={firebaseConfigured}
         nextPath={params.next}
         initialError={initialError}
         initialMessage={initialMessage}

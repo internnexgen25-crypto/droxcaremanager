@@ -1,19 +1,17 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loginSchema } from "@/lib/validation/auth";
-import { getPostAuthRedirect } from "@/lib/auth/redirects";
-import type { UserRole } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { FormAlert } from "@/components/auth/form-alert";
 
 interface LoginFormProps {
   supabaseConfigured: boolean;
+  firebaseConfigured: boolean;
   nextPath?: string;
   initialError?: string;
   initialMessage?: string;
@@ -22,6 +20,7 @@ interface LoginFormProps {
 
 export function LoginForm({
   supabaseConfigured,
+  firebaseConfigured,
   nextPath,
   initialError,
   initialMessage,
@@ -35,6 +34,8 @@ export function LoginForm({
   const [signingOut, setSigningOut] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(initialError ?? null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
+
+  const authReady = supabaseConfigured && firebaseConfigured;
 
   async function handleSignOutDisabled() {
     const supabase = createClient();
@@ -58,58 +59,68 @@ export function LoginForm({
       return;
     }
 
-    const supabase = createClient();
-    if (!supabase) {
+    if (!supabaseConfigured) {
       setFormError("Supabase is not configured. Complete setup before signing in.");
       return;
     }
 
+    if (!firebaseConfigured) {
+      setFormError(
+        "Firebase Firestore credentials (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY) are not configured yet."
+      );
+      return;
+    }
+
     setSubmitting(true);
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: parsed.data.email,
-      password: parsed.data.password,
-    });
+    try {
+      const response = await fetch("/api/auth/firestore-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: parsed.data.email,
+          password: parsed.data.password,
+          next: nextPath,
+        }),
+      });
 
-    if (error || !data.user) {
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        message?: string;
+        redirectTo?: string;
+        fieldErrors?: Record<string, string[]>;
+      };
+
+      if (!response.ok || !payload.ok) {
+        setSubmitting(false);
+        setFormError(payload.message || "Invalid email or password.");
+        if (payload.fieldErrors) {
+          setFieldErrors(payload.fieldErrors);
+        }
+        return;
+      }
+
+      router.replace(payload.redirectTo || "/dashboard");
+      router.refresh();
+    } catch {
       setSubmitting(false);
-      setFormError(error?.message || "Invalid email or password.");
-      return;
+      setFormError("Unable to reach authentication server. Please try again.");
     }
-
-    // Fetch authoritative profile role from Supabase rather than trusting client state.
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role, is_active")
-      .eq("id", data.user.id)
-      .is("deleted_at", null)
-      .maybeSingle();
-
-    if (profileError || !profile) {
-      setSubmitting(false);
-      setFormError(
-        "Your account profile could not be loaded. Please contact a workspace administrator."
-      );
-      return;
-    }
-
-    if (!profile.is_active) {
-      await supabase.auth.signOut();
-      setSubmitting(false);
-      setFormError(
-        "Your account has been disabled. Please contact your workspace administrator."
-      );
-      return;
-    }
-
-    const destination = getPostAuthRedirect(profile.role as UserRole, nextPath);
-    router.replace(destination);
-    router.refresh();
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {initialMessage && <FormAlert variant="success">{initialMessage}</FormAlert>}
       {formError && <FormAlert variant="error">{formError}</FormAlert>}
+
+      {!firebaseConfigured && supabaseConfigured && (
+        <FormAlert variant="warning" title="Firestore credentials needed">
+          Add <code className="font-mono">FIREBASE_PROJECT_ID</code>,{" "}
+          <code className="font-mono">FIREBASE_CLIENT_EMAIL</code>, and{" "}
+          <code className="font-mono">FIREBASE_PRIVATE_KEY</code> in{" "}
+          <code className="font-mono">.env.local</code> (and Vercel) to enable HR
+          Firestore login.
+        </FormAlert>
+      )}
 
       {accountDisabled && (
         <Button
@@ -138,7 +149,7 @@ export function LoginForm({
           placeholder="you@company.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          disabled={!supabaseConfigured || submitting}
+          disabled={!authReady || submitting}
           aria-invalid={Boolean(fieldErrors.email)}
         />
         {fieldErrors.email && (
@@ -149,15 +160,7 @@ export function LoginForm({
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="login-password">Password</Label>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-medium text-[#FF5800] hover:underline dark:text-[#FFAC80]"
-          >
-            Forgot password?
-          </Link>
-        </div>
+        <Label htmlFor="login-password">Password</Label>
         <div className="relative">
           <Input
             id="login-password"
@@ -167,7 +170,7 @@ export function LoginForm({
             placeholder="Enter your password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            disabled={!supabaseConfigured || submitting}
+            disabled={!authReady || submitting}
             aria-invalid={Boolean(fieldErrors.password)}
             className="pr-10"
           />
@@ -194,7 +197,7 @@ export function LoginForm({
       <Button
         type="submit"
         className="w-full"
-        disabled={!supabaseConfigured || submitting}
+        disabled={!authReady || submitting}
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
         {submitting ? "Signing in..." : "Sign in"}

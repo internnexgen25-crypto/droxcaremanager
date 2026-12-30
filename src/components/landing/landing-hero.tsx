@@ -71,17 +71,12 @@ export function LandingHero({ configured }: { configured: boolean }) {
 
           <div className="flex items-center gap-2.5">
             {configured ? (
-              <>
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/login">Sign in</Link>
-                </Button>
-                <Button asChild size="sm">
-                  <Link href="/signup">
-                    Get Started
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </Button>
-              </>
+              <Button asChild size="sm">
+                <Link href="/login">
+                  Sign in
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
             ) : (
               <Button asChild size="sm">
                 <Link href="/setup">
@@ -138,17 +133,12 @@ export function LandingHero({ configured }: { configured: boolean }) {
             className="flex flex-wrap items-center gap-3 pt-1"
           >
             {configured ? (
-              <>
-                <Button asChild size="lg">
-                  <Link href="/login">
-                    Open Workspace
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" size="lg">
-                  <Link href="/signup">Create Account</Link>
-                </Button>
-              </>
+              <Button asChild size="lg">
+                <Link href="/login">
+                  Open Workspace
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
             ) : (
               <>
                 <Button asChild size="lg">

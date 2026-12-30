@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/forgot-password",
   "/reset-password",
   "/auth/callback",
+  "/api/auth/firestore-login",
   "/setup",
   "/api/health",
   "/api/cron/reminders",
@@ -70,9 +71,18 @@ export async function updateSession(request: NextRequest) {
     !allowDisabledLogin &&
     (pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password")
   ) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
-    return NextResponse.redirect(redirectUrl);
+    const { data: activeProfile } = await supabase
+      .from("profiles")
+      .select("id, is_active")
+      .eq("id", user.id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (activeProfile?.is_active) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/dashboard";
+      return NextResponse.redirect(redirectUrl);
+    }
   }
 
   return supabaseResponse;

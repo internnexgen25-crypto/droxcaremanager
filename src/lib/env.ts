@@ -15,6 +15,20 @@ export function isServiceRoleConfigured(): boolean {
   return Boolean(key && key.trim().length > 0 && !key.includes("your-supabase-service-role-key"));
 }
 
+export function isFirebaseConfigured(): boolean {
+  const projectId = (process.env.FIREBASE_PROJECT_ID ?? "").trim();
+  const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL ?? "").trim();
+  const privateKey = (process.env.FIREBASE_PRIVATE_KEY ?? "").trim();
+  return Boolean(
+    projectId &&
+      !projectId.includes("your-firebase-project-id") &&
+      clientEmail &&
+      !clientEmail.includes("xxxxx@") &&
+      privateKey &&
+      !privateKey.includes("YOUR_PRIVATE_KEY_HERE")
+  );
+}
+
 export function isSmtpConfigured(): boolean {
   return Boolean(
     process.env.SMTP_USER &&

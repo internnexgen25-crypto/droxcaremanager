@@ -127,12 +127,9 @@ SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>`}
                   Back to home
                 </Link>
                 <div className="flex items-center gap-2.5">
-                  <Button asChild variant="outline">
-                    <Link href="/login">Sign in</Link>
-                  </Button>
                   <Button asChild>
-                    <Link href="/signup">
-                      Create account
+                    <Link href="/login">
+                      Sign in
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </Button>
@@ -176,13 +173,10 @@ SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>`}
 
           <div className="flex flex-col gap-2.5">
             <Button asChild className="w-full">
-              <Link href="/signup">
-                Create founder account
+              <Link href="/login?next=/setup">
+                Sign in to configure workspace
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/login?next=/setup">Sign in to configure workspace</Link>
             </Button>
           </div>
         </div>
