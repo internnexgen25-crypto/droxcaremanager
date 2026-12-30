@@ -1,62 +1,218 @@
 import type { Metadata } from "next";
 import { requireAuthContext } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import type { ChatConversation, ChatMessage, Profile } from "@/types/database";
+import { canPerform } from "@/lib/auth/permissions";
+import type {
+  ChatAttachment,
+  ChatConversation,
+  ChatMember,
+  ChatMessage,
+  ChatMessageReaction,
+  ChatMessageReceipt,
+  ChatPinnedMessage,
+  ChatUserSettings,
+} from "@/types/database";
 import { PageTransition } from "@/components/motion/motion-primitives";
-import { ChatClient, type ChatConvSummary } from "@/components/chat/chat-client";
+import { ChatClient } from "@/components/chat/chat-client";
+import {
+  DEFAULT_CHAT_SETTINGS,
+  type ChatConvSummary,
+  type ChatProfileLite,
+  type ChatProjectLite,
+  type ChatTaskLite,
+  type ChatTeamLite,
+} from "@/components/chat/chat-types";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Group Chat" };
+export const metadata: Metadata = { title: "Enterprise Chat" };
 
-export default async function ChatPage() {
+export default async function ChatPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string }>;
+}) {
   const ctx = await requireAuthContext();
+  const params = await searchParams;
   const supabase = await createServerSupabaseClient();
 
   let conversations: ChatConvSummary[] = [];
   let messages: ChatMessage[] = [];
-  let teamMembers: Pick<Profile, "id" | "full_name" | "role" | "designation">[] = [];
+  let attachments: ChatAttachment[] = [];
+  let reactions: ChatMessageReaction[] = [];
+  let receipts: ChatMessageReceipt[] = [];
+  let pins: ChatPinnedMessage[] = [];
+  let savedMessageIds: string[] = [];
+  let teamMembers: ChatProfileLite[] = [];
+  let projects: ChatProjectLite[] = [];
+  let tasks: ChatTaskLite[] = [];
+  let teams: ChatTeamLite[] = [];
+  let mySettings: ChatUserSettings = { ...DEFAULT_CHAT_SETTINGS, user_id: ctx.userId };
 
   if (supabase) {
-    const [convRes, memberRes, msgRes, profilesRes] = await Promise.all([
+    const [
+      convRes,
+      memberRes,
+      msgRes,
+      attRes,
+      reactRes,
+      receiptRes,
+      pinRes,
+      savedRes,
+      profilesRes,
+      deptsRes,
+      teamsRes,
+      teamMembersRes,
+      projectsRes,
+      tasksRes,
+      chatSettingsRes,
+    ] = await Promise.all([
       supabase
         .from("chat_conversations")
         .select("*")
         .order("last_message_at", { ascending: false }),
-      supabase.from("chat_members").select("conversation_id, user_id"),
+      supabase.from("chat_members").select("*"),
       supabase
         .from("chat_messages")
         .select("*")
-        .order("created_at", { ascending: true })
-        .limit(500),
+        .order("created_at", { ascending: false })
+        .limit(450),
+      supabase
+        .from("chat_attachments")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(300),
+      supabase.from("chat_message_reactions").select("*").limit(1000),
+      supabase.from("chat_message_receipts").select("*").limit(1500),
+      supabase.from("chat_pinned_messages").select("*").order("created_at", { ascending: false }),
+      supabase.from("chat_saved_messages").select("message_id").eq("user_id", ctx.userId),
       supabase
         .from("profiles")
-        .select("id, full_name, role, designation")
+        .select("id, full_name, role, designation, avatar_url, department_id, status_message, last_seen_at")
         .eq("is_active", true)
         .is("deleted_at", null)
         .order("full_name", { ascending: true }),
+      supabase.from("departments").select("id, name").is("deleted_at", null),
+      supabase.from("teams").select("id, name, color").eq("is_active", true).order("name"),
+      supabase.from("team_members").select("team_id, user_id"),
+      supabase
+        .from("projects")
+        .select("id, code, name, status, color, team_id")
+        .is("deleted_at", null)
+        .order("name")
+        .limit(100),
+      supabase
+        .from("tasks")
+        .select("id, task_code, title, status, priority, project_id")
+        .is("deleted_at", null)
+        .order("updated_at", { ascending: false })
+        .limit(120),
+      supabase.from("chat_user_settings").select("*"),
     ]);
 
-    const membersByConv = new Map<string, string[]>();
-    for (const row of memberRes.data ?? []) {
-      const list = membersByConv.get(row.conversation_id) ?? [];
-      list.push(row.user_id);
-      membersByConv.set(row.conversation_id, list);
+    const deptMap = new Map(
+      ((deptsRes.data ?? []) as { id: string; name: string }[]).map((d) => [d.id, d.name])
+    );
+
+    const teamMemberRows = (teamMembersRes.data ?? []) as { team_id: string; user_id: string }[];
+    const membersByTeam = new Map<string, string[]>();
+    for (const tm of teamMemberRows) {
+      const arr = membersByTeam.get(tm.team_id) ?? [];
+      arr.push(tm.user_id);
+      membersByTeam.set(tm.team_id, arr);
     }
 
-    messages = (msgRes.data ?? []) as ChatMessage[];
-    const lastMsgByConv = new Map<string, string>();
-    for (const m of messages) {
-      lastMsgByConv.set(m.conversation_id, m.body);
-    }
-
-    conversations = ((convRes.data ?? []) as ChatConversation[]).map((c) => ({
-      ...c,
-      memberIds: membersByConv.get(c.id) ?? [],
-      lastMessage: lastMsgByConv.get(c.id) ?? null,
+    teams = ((teamsRes.data ?? []) as { id: string; name: string; color: string }[]).map((t) => ({
+      ...t,
+      memberIds: membersByTeam.get(t.id) ?? [],
     }));
 
-    if (profilesRes.data) teamMembers = profilesRes.data as typeof teamMembers;
+    const teamNamesByUser = new Map<string, string[]>();
+    for (const t of teams) {
+      for (const uid of t.memberIds) {
+        const arr = teamNamesByUser.get(uid) ?? [];
+        arr.push(t.name);
+        teamNamesByUser.set(uid, arr);
+      }
+    }
+
+    const settingsByUser = new Map<string, ChatUserSettings>();
+    for (const s of (chatSettingsRes.data ?? []) as ChatUserSettings[]) {
+      settingsByUser.set(s.user_id, s);
+      if (s.user_id === ctx.userId) mySettings = s;
+    }
+
+    teamMembers = ((profilesRes.data ?? []) as ChatProfileLite[]).map((p) => ({
+      ...p,
+      departmentName: p.department_id ? deptMap.get(p.department_id) ?? null : null,
+      teamNames: teamNamesByUser.get(p.id) ?? [],
+      chatSettings: settingsByUser.get(p.id) ?? null,
+    }));
+
+    const allMembers = (memberRes.data ?? []) as ChatMember[];
+    const membersByConv = new Map<string, ChatMember[]>();
+    for (const m of allMembers) {
+      const arr = membersByConv.get(m.conversation_id) ?? [];
+      arr.push(m);
+      membersByConv.set(m.conversation_id, arr);
+    }
+
+    // Reverse descending slice to chronological ascending
+    messages = ((msgRes.data ?? []) as ChatMessage[]).reverse();
+
+    const lastMsgByConv = new Map<string, ChatMessage>();
+    for (const m of messages) {
+      if (!m.deleted_for_user_ids?.includes(ctx.userId)) {
+        lastMsgByConv.set(m.conversation_id, m);
+      }
+    }
+
+    conversations = ((convRes.data ?? []) as ChatConversation[])
+      .map((c) => {
+        const cMembers = membersByConv.get(c.id) ?? [];
+        const myM = cMembers.find((m) => m.user_id === ctx.userId) ?? null;
+        if (myM?.deleted_at) return null;
+
+        const lastReadMs = myM?.last_read_at ? new Date(myM.last_read_at).getTime() : 0;
+        const clearedMs = myM?.cleared_at ? new Date(myM.cleared_at).getTime() : 0;
+        const unread = messages.filter((m) => {
+          if (m.conversation_id !== c.id) return false;
+          if (m.sender_id === ctx.userId) return false;
+          if (m.deleted_for_user_ids?.includes(ctx.userId)) return false;
+          const ts = new Date(m.created_at).getTime();
+          return ts > Math.max(lastReadMs, clearedMs);
+        }).length;
+
+        const lastM = lastMsgByConv.get(c.id);
+        return {
+          ...c,
+          members: cMembers,
+          memberIds: cMembers.map((m) => m.user_id),
+          myMembership: myM,
+          lastMessage: lastM?.body ?? null,
+          lastMessageSenderId: lastM?.sender_id ?? null,
+          unreadCount: myM?.is_marked_unread ? Math.max(1, unread) : unread,
+        };
+      })
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+    // Sign recent attachment URLs for instant rendering
+    const rawAtts = (attRes.data ?? []) as ChatAttachment[];
+    attachments = await Promise.all(
+      rawAtts.map(async (a) => {
+        const { data } = await supabase.storage
+          .from("chat-media")
+          .createSignedUrl(a.storage_path, 3600);
+        return { ...a, signed_url: data?.signedUrl ?? null };
+      })
+    );
+
+    reactions = (reactRes.data ?? []) as ChatMessageReaction[];
+    receipts = (receiptRes.data ?? []) as ChatMessageReceipt[];
+    pins = (pinRes.data ?? []) as ChatPinnedMessage[];
+    savedMessageIds = ((savedRes.data ?? []) as { message_id: string }[]).map((r) => r.message_id);
+    if (projectsRes.data) projects = projectsRes.data as ChatProjectLite[];
+    if (tasksRes.data) tasks = tasksRes.data as ChatTaskLite[];
   }
 
   return (
@@ -64,8 +220,19 @@ export default async function ChatPage() {
       <ChatClient
         initialConversations={conversations}
         initialMessages={messages}
+        initialAttachments={attachments}
+        initialReactions={reactions}
+        initialReceipts={receipts}
+        initialPins={pins}
+        initialSavedIds={savedMessageIds}
+        initialSettings={mySettings}
         teamMembers={teamMembers}
+        projects={projects}
+        tasks={tasks}
+        teams={teams}
         currentUserId={ctx.userId}
+        isPortalAdmin={canPerform(ctx.profile.role, "manage_users")}
+        initialActiveId={params.c || ""}
       />
     </PageTransition>
   );

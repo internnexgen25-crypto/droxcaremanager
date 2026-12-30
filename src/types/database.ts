@@ -98,6 +98,8 @@ export interface Profile {
   timezone: string;
   is_active: boolean;
   weekly_capacity_hours: number;
+  status_message?: string | null;
+  last_seen_at?: string | null;
   notification_preferences: NotificationPreferences;
   saved_filter_preferences: Record<string, string>;
   created_at: string;
@@ -527,12 +529,28 @@ export interface MeetingParticipant {
   created_at: string;
 }
 
+export type ChatConversationType = "direct" | "group" | "project" | "team";
+export type ChatMessageType =
+  | "text"
+  | "image"
+  | "video"
+  | "document"
+  | "audio"
+  | "system"
+  | "task_ref"
+  | "project_ref";
+
 export interface ChatConversation {
   id: string;
   name: string | null;
   description: string | null;
-  type: "direct" | "group";
+  type: ChatConversationType;
   avatar_color: string;
+  avatar_url?: string | null;
+  project_id?: string | null;
+  team_id?: string | null;
+  only_admins_send?: boolean;
+  only_admins_edit?: boolean;
   created_by: string;
   last_message_at: string;
   created_at: string;
@@ -546,6 +564,90 @@ export interface ChatMember {
   role: "admin" | "member";
   joined_at: string;
   last_read_at: string;
+  last_delivered_at?: string;
+  is_pinned?: boolean;
+  is_archived?: boolean;
+  is_muted?: boolean;
+  is_marked_unread?: boolean;
+  cleared_at?: string | null;
+  deleted_at?: string | null;
+}
+
+export interface ChatAttachment {
+  id: string;
+  message_id: string;
+  conversation_id: string;
+  uploader_id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  attachment_kind: "image" | "video" | "document" | "audio";
+  duration_seconds?: number | null;
+  caption?: string | null;
+  created_at: string;
+  signed_url?: string | null;
+}
+
+export interface ChatMessageReaction {
+  id: string;
+  message_id: string;
+  conversation_id: string;
+  user_id: string;
+  emoji: string;
+  created_at: string;
+}
+
+export interface ChatMessageReceipt {
+  id: string;
+  message_id: string;
+  conversation_id: string;
+  user_id: string;
+  delivered_at: string | null;
+  read_at: string | null;
+}
+
+export interface ChatPinnedMessage {
+  id: string;
+  conversation_id: string;
+  message_id: string;
+  pinned_by: string;
+  created_at: string;
+}
+
+export interface ChatSavedMessage {
+  id: string;
+  user_id: string;
+  message_id: string;
+  conversation_id: string;
+  created_at: string;
+}
+
+export interface ChatUserSettings {
+  user_id: string;
+  sound_enabled: boolean;
+  desktop_notifications: boolean;
+  read_receipts_enabled: boolean;
+  show_last_seen: boolean;
+  show_online_status: boolean;
+  enter_to_send: boolean;
+  auto_download_media: boolean;
+  wallpaper: string;
+  updated_at: string;
+}
+
+export interface ChatAdminOverview {
+  total_conversations: number;
+  direct_count: number;
+  group_count: number;
+  project_count: number;
+  team_count: number;
+  active_conversations_24h: number;
+  total_messages: number;
+  messages_today: number;
+  messages_7d: number;
+  attachments_count: number;
+  storage_bytes: number;
 }
 
 export interface ChatMessage {
@@ -553,5 +655,17 @@ export interface ChatMessage {
   conversation_id: string;
   sender_id: string;
   body: string;
+  message_type?: ChatMessageType;
+  reply_to_id?: string | null;
+  forwarded_from_id?: string | null;
+  forwarded_from_name?: string | null;
+  edited_at?: string | null;
+  edit_history?: { body: string; edited_at: string }[];
+  deleted_for_everyone_at?: string | null;
+  deleted_for_user_ids?: string[];
+  linked_task_id?: string | null;
+  linked_project_id?: string | null;
+  mentions?: string[];
+  metadata?: Record<string, unknown>;
   created_at: string;
 }

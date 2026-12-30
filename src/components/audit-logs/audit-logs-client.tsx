@@ -89,6 +89,11 @@ const ENTITY_META: Record<
     icon: <Video className="h-3.5 w-3.5" />,
     badge: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
   },
+  chat: {
+    label: "Chat",
+    icon: <MessageSquare className="h-3.5 w-3.5" />,
+    badge: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
+  },
   department: {
     label: "Department",
     icon: <Filter className="h-3.5 w-3.5" />,
@@ -332,6 +337,7 @@ export function AuditLogsClient({
               <option value="follow_up">Follow-ups (follow_up)</option>
               <option value="comment">Comments (comment)</option>
               <option value="meeting">Meetings (meeting)</option>
+              <option value="chat">Enterprise Chat (chat)</option>
               <option value="department">Departments</option>
               <option value="email">Emails (SMTP)</option>
               <option value="settings">Settings &amp; Reports</option>

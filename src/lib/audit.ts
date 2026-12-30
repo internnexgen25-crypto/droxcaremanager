@@ -16,6 +16,7 @@ export async function recordAuditLog(
       | "follow_up"
       | "comment"
       | "meeting"
+      | "chat"
       | "department"
       | "email"
       | "settings";
