@@ -68,12 +68,19 @@ export async function requestPasswordResetOtpAction(
   const normalizedEmail = parsed.data.email.trim().toLowerCase();
 
   // Check active user profile
-  const { data: profile } = await admin
+  const { data: profile, error: profileError } = await admin
     .from("profiles")
     .select("id, full_name, email, is_active")
     .ilike("email", normalizedEmail)
     .is("deleted_at", null)
     .maybeSingle();
+
+  if (profileError) {
+    return {
+      ok: false,
+      message: `Database admin authentication failed (${profileError.message}). Check SUPABASE_SERVICE_ROLE_KEY.`,
+    };
+  }
 
   // Preserve anti-enumeration: return generic success if account doesn't exist or is inactive
   if (!profile || !profile.is_active) {
@@ -127,7 +134,7 @@ export async function requestPasswordResetOtpAction(
   if (insertError) {
     return {
       ok: false,
-      message: "Unable to create verification code right now. Please try again.",
+      message: `Unable to create verification code (${insertError.message}).`,
     };
   }
 
@@ -186,7 +193,7 @@ export async function verifyOtpAndResetPasswordAction(
 
   const normalizedEmail = parsed.data.email.trim().toLowerCase();
 
-  const { data: otpRow } = await admin
+  const { data: otpRow, error: otpLookupError } = await admin
     .from("password_reset_otps")
     .select("id, user_id, email, otp_hash, attempts, expires_at, consumed_at")
     .ilike("email", normalizedEmail)
@@ -194,6 +201,13 @@ export async function verifyOtpAndResetPasswordAction(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+
+  if (otpLookupError) {
+    return {
+      ok: false,
+      message: `Database admin lookup failed (${otpLookupError.message}). Check SUPABASE_SERVICE_ROLE_KEY.`,
+    };
+  }
 
   if (!otpRow) {
     return {
