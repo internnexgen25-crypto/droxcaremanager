@@ -49,6 +49,26 @@ export const resetPasswordSchema = z
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+export const otpResetPasswordSchema = z
+  .object({
+    email: z.string().trim().email("Enter a valid email address."),
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, "Enter the 6-digit verification code sent to your email."),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(72, "Password must be 72 characters or fewer."),
+    confirmPassword: z.string().min(1, "Please confirm your new password."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export type OtpResetPasswordInput = z.infer<typeof otpResetPasswordSchema>;
+
 export const onboardingProfileSchema = z.object({
   fullName: z
     .string()

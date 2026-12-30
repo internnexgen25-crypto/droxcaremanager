@@ -8,6 +8,7 @@ export interface EmailDispatchPayload {
   title: string;
   message: string;
   eyebrow?: string;
+  otpCode?: string;
   ctaLabel?: string;
   priorityBadge?: {
     label: string;
@@ -33,7 +34,8 @@ export async function sendNotificationEmail(
   payload: EmailDispatchPayload
 ): Promise<EmailDispatchResult> {
   const html = renderDroxcareEmailHtml(payload);
-  const text = `${payload.title}\n\n${payload.message}\n\nOpen: ${resolveActionUrl(payload.actionPath)}`;
+  const otpTextLine = payload.otpCode ? `\n\nVerification Code (OTP): ${payload.otpCode}\n` : "\n\n";
+  const text = `${payload.title}${otpTextLine}${payload.message}\n\nOpen: ${resolveActionUrl(payload.actionPath)}`;
   const from =
     process.env.EMAIL_FROM ||
     (process.env.SMTP_USER
@@ -132,6 +134,24 @@ export function renderDroxcareEmailHtml(payload: EmailDispatchPayload): string {
     ? `<span style="display:inline-block;margin-left:8px;padding:4px 11px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;background:${escapeHtml(payload.priorityBadge.bg)};color:${escapeHtml(payload.priorityBadge.color)};border:1px solid ${escapeHtml(payload.priorityBadge.color)}44;vertical-align:middle;">${escapeHtml(payload.priorityBadge.label)}</span>`
     : "";
 
+  const otpHtml = payload.otpCode
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 24px 0;background:linear-gradient(135deg,#FFF7F2 0%,#FFEFE5 100%);border:1.5px solid #FF8A47;border-radius:14px;">
+        <tr>
+          <td align="center" style="padding:20px 16px;">
+            <div style="font-size:10px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#C94500;margin-bottom:8px;">
+              ONE-TIME VERIFICATION CODE (VALID 10 MIN)
+            </div>
+            <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:32px;font-weight:900;letter-spacing:0.32em;color:#121214;padding-left:0.32em;">
+              ${escapeHtml(payload.otpCode)}
+            </div>
+            <div style="font-size:11px;color:#71717A;margin-top:8px;">
+              Never share this code with anyone. Droxcare staff will never ask for your OTP.
+            </div>
+          </td>
+        </tr>
+      </table>`
+    : "";
+
   const metaRowsHtml =
     payload.meta && payload.meta.length > 0
       ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:22px 0 26px 0;background:#F8F9FA;border:1px solid #E5E7EB;border-radius:12px;overflow:hidden;">
@@ -216,6 +236,7 @@ export function renderDroxcareEmailHtml(payload: EmailDispatchPayload): string {
                 ${escapeHtml(payload.message)}
               </p>
 
+              ${otpHtml}
               ${metaRowsHtml}
 
               <!-- Primary Action CTA -->
