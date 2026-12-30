@@ -7,7 +7,7 @@ const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLI
       <input
         type={type}
         className={cn(
-          "flex h-9 w-full rounded-lg border border-input bg-white px-3 py-1 text-sm text-foreground shadow-sm transition-all duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5800]/25 focus-visible:border-[#FF5800] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#1B1319]",
+          "flex h-9 w-full rounded-xl border border-input/90 bg-background/80 px-3 py-1 text-sm text-foreground shadow-sm transition-all duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/25 focus-visible:border-[#2563EB] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0D1424]/90",
           className
         )}
         ref={ref}
@@ -25,7 +25,7 @@ const Textarea = React.forwardRef<
   return (
     <textarea
       className={cn(
-        "flex min-h-[84px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-foreground shadow-sm transition-all duration-150 placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5800]/25 focus-visible:border-[#FF5800] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#1B1319]",
+        "flex min-h-[84px] w-full rounded-xl border border-input/90 bg-background/80 px-3 py-2 text-sm text-foreground shadow-sm transition-all duration-150 placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/25 focus-visible:border-[#2563EB] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#0D1424]/90",
         className
       )}
       ref={ref}
@@ -42,7 +42,7 @@ const Label = React.forwardRef<
   <label
     ref={ref}
     className={cn(
-      "text-xs font-semibold leading-none text-[#424242] dark:text-[#FFAC80]/90 peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+      "text-xs font-semibold leading-none text-foreground/85 dark:text-slate-300 peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
       className
     )}
     {...props}

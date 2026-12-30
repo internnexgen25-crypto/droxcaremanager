@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --background: 214 32% 97%;      /* Clean Porcelain Snow #F5F7FB */
+    --background: 220 33% 97%;      /* Soft Porcelain #F5F7FC */
     --foreground: 222 47% 9%;       /* Deep Navy Charcoal #0B1120 */
     --card: 0 0% 100%;              /* Crisp White Surface */
     --card-foreground: 222 47% 9%;
@@ -12,16 +12,16 @@
     --popover-foreground: 222 47% 9%;
     --primary: 21 100% 50%;         /* Droxcare Orange Signal #FF5800 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 215 28% 95%;
+    --secondary: 220 26% 94%;
     --secondary-foreground: 222 47% 11%;
-    --muted: 215 25% 94%;
+    --muted: 220 24% 94%;
     --muted-foreground: 215 16% 42%;
     --accent: 221 100% 96%;
     --accent-foreground: 221 83% 45%;
     --destructive: 0 78% 52%;
     --destructive-foreground: 0 0% 100%;
-    --border: 215 22% 89%;
-    --input: 215 22% 86%;
+    --border: 220 22% 89%;
+    --input: 220 22% 86%;
     --ring: 221 83% 53%;
     --radius: 0.875rem;
     --drox-accent: #FF5800;
@@ -31,11 +31,11 @@
   }
 
   .dark {
-    --background: 224 47% 5%;       /* Deep Futuristic Navy #070B14 */
-    --foreground: 210 40% 97%;      /* Luminous White */
-    --card: 222 42% 9%;             /* Elevated Navy Surface #0D1424 */
-    --card-foreground: 210 40% 97%;
-    --popover: 222 44% 11%;
+    --background: 225 48% 5%;       /* Deep Futuristic Obsidian Navy #060913 */
+    --foreground: 210 40% 98%;      /* Luminous White */
+    --card: 222 44% 9%;             /* Elevated Navy Surface #0C1322 */
+    --card-foreground: 210 40% 98%;
+    --popover: 222 45% 11%;
     --popover-foreground: 210 40% 98%;
     --primary: 21 100% 52%;
     --primary-foreground: 0 0% 100%;
@@ -57,6 +57,9 @@
   * {
     @apply border-border;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground antialiased selection:bg-[#2563EB]/20 selection:text-foreground;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -66,42 +69,50 @@
 /* Tasteful Enterprise Glassmorphism & Ambient Mesh */
 .enterprise-canvas-bg {
   background-image:
-    radial-gradient(at 8% 4%, rgba(37, 99, 235, 0.06) 0px, transparent 42%),
-    radial-gradient(at 92% 8%, rgba(124, 58, 237, 0.06) 0px, transparent 38%),
+    radial-gradient(at 6% 3%, rgba(37, 99, 235, 0.065) 0px, transparent 42%),
+    radial-gradient(at 92% 6%, rgba(124, 58, 237, 0.06) 0px, transparent 38%),
     radial-gradient(at 50% 100%, rgba(6, 182, 212, 0.04) 0px, transparent 45%);
 }
 
 .dark .enterprise-canvas-bg {
   background-image:
-    radial-gradient(at 10% 4%, rgba(37, 99, 235, 0.14) 0px, transparent 45%),
-    radial-gradient(at 90% 10%, rgba(124, 58, 237, 0.13) 0px, transparent 40%),
-    radial-gradient(at 50% 95%, rgba(6, 182, 212, 0.08) 0px, transparent 48%);
+    radial-gradient(at 8% 4%, rgba(37, 99, 235, 0.16) 0px, transparent 44%),
+    radial-gradient(at 90% 8%, rgba(124, 58, 237, 0.14) 0px, transparent 42%),
+    radial-gradient(at 50% 96%, rgba(6, 182, 212, 0.08) 0px, transparent 48%);
 }
 
 .glass-panel {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
 }
 
 .dark .glass-panel {
-  background: rgba(13, 20, 36, 0.76);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: rgba(12, 19, 34, 0.78);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
 }
 
 .surface-elevated {
   box-shadow:
     0 1px 2px rgba(11, 17, 32, 0.04),
     0 8px 24px rgba(11, 17, 32, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.70);
 }
 
 .dark .surface-elevated {
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.35),
-    0 14px 34px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 2px 6px rgba(0, 0, 0, 0.36),
+    0 16px 36px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+
+/* Modern Enterprise Table Polish */
+.enterprise-table thead tr {
+  @apply border-b border-border/80 bg-muted/40 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground;
+}
+.enterprise-table tbody tr {
+  @apply border-b border-border/60 transition-colors duration-150 hover:bg-accent/45 dark:hover:bg-slate-800/45;
 }
 
 /* Signature Droxcare chamfered corner geometry */
@@ -148,10 +159,38 @@
   100% { background-position: 0% 50%; }
 }
 
+@keyframes shimmerSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
 .drox-animated-gradient {
   background: var(--drox-accent-gradient);
   background-size: 200% 200%;
   animation: droxGradientFlow 8s ease infinite;
+}
+
+.shimmer-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  animation: shimmerSweep 1.6s infinite;
+}
+
+.dark .shimmer-overlay::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
 }
 
 .drox-accent-text {
@@ -181,7 +220,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drox-animated-gradient {
+  .drox-animated-gradient,
+  .shimmer-overlay::after {
     animation: none;
   }
 }
@@ -194,9 +234,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.30);
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(37, 99, 235, 0.72);
+  background: rgba(100, 116, 139, 0.5);
 }

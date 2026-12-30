@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
+  ArrowRight,
   Bell,
   Check,
   ChevronRight,
+  Command,
   FolderPlus,
   Home,
   LogOut,
@@ -25,12 +27,21 @@ import { toast } from "sonner";
 import { ACCENT_THEMES, useAccentTheme } from "@/components/providers/accent-theme-provider";
 import { createClient } from "@/lib/supabase/client";
 import { canPerform } from "@/lib/auth/permissions";
-import { getModuleByPath } from "@/lib/navigation";
+import { APP_MODULES, getModuleByPath } from "@/lib/navigation";
 import { formatIST } from "@/lib/timezone";
-import { cn, getInitials, ROLE_META } from "@/lib/utils";
+import { cn, getInitials, hasMinRole, ROLE_META } from "@/lib/utils";
 import type { NotificationItem, Profile } from "@/types/database";
+import { NotificationItemMotion } from "@/components/motion/motion-primitives";
+import { ModuleIcon } from "@/components/layout/module-icon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -73,6 +84,8 @@ export function Topbar({
     initialNotifications
   );
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
+  const [commandOpen, setCommandOpen] = React.useState(false);
+  const [commandQuery, setCommandQuery] = React.useState("");
   const [markingAll, setMarkingAll] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -89,12 +102,28 @@ export function Topbar({
     function handleKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchInputRef.current?.focus();
+        setCommandOpen((prev) => !prev);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  const permittedModules = React.useMemo(
+    () =>
+      APP_MODULES.filter(
+        (m) => !m.minRole || hasMinRole(profile.role, m.minRole)
+      ),
+    [profile.role]
+  );
+
+  const filteredCommandModules = React.useMemo(() => {
+    const q = commandQuery.trim().toLowerCase();
+    if (!q) return permittedModules.slice(0, 8);
+    return permittedModules.filter((m) =>
+      `${m.label} ${m.description} ${m.group}`.toLowerCase().includes(q)
+    );
+  }, [permittedModules, commandQuery]);
 
   const currentModule = getModuleByPath(pathname);
   const roleMeta = ROLE_META[profile.role];
@@ -262,13 +291,18 @@ export function Topbar({
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search tasks & projects..."
+            placeholder="Search or press Ctrl+K..."
             aria-label="Global search"
             className="h-9 rounded-xl border-border/80 bg-card/80 pl-9 pr-14 text-xs shadow-sm"
           />
-          <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
-            Ctrl K
-          </kbd>
+          <button
+            type="button"
+            onClick={() => setCommandOpen(true)}
+            title="Open Command Palette (Ctrl+K)"
+            className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground transition-colors hover:border-blue-500/40 hover:text-foreground sm:inline-flex"
+          >
+            <Command className="h-2.5 w-2.5" />K
+          </button>
         </form>
 
         {/* Quick Actions Menu */}
@@ -376,33 +410,41 @@ export function Topbar({
               ) : (
                 <ul className="divide-y divide-border/70">
                   {notifications.map((item) => (
-                    <li
-                      key={item.id}
-                      className={cn(
-                        "px-4 py-3 transition-colors hover:bg-muted/50",
-                        !item.is_read && "bg-accent/40"
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleMarkAsRead(item.id)}
-                        className="w-full text-left"
+                    <li key={item.id}>
+                      <NotificationItemMotion
+                        layoutKey={item.id}
+                        className={cn(
+                          "px-4 py-3 transition-colors hover:bg-muted/50",
+                          !item.is_read && "bg-accent/40"
+                        )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-xs font-semibold text-foreground">
-                            {item.title}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await handleMarkAsRead(item.id);
+                            if (item.action_url) {
+                              setNotificationsOpen(false);
+                              router.push(item.action_url);
+                            }
+                          }}
+                          className="w-full text-left"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-semibold text-foreground">
+                              {item.title}
+                            </p>
+                            {!item.is_read && (
+                              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                            )}
+                          </div>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                            {item.message}
                           </p>
-                          {!item.is_read && (
-                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
-                          )}
-                        </div>
-                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                          {item.message}
-                        </p>
-                        <p className="mt-1.5 text-[11px] text-muted-foreground/80">
-                          {formatIST(item.created_at)}
-                        </p>
-                      </button>
+                          <p className="mt-1.5 text-[11px] text-muted-foreground/80">
+                            {formatIST(item.created_at)}
+                          </p>
+                        </button>
+                      </NotificationItemMotion>
                     </li>
                   ))}
                 </ul>
@@ -574,6 +616,79 @@ export function Topbar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* Command Palette Quick Jump (Ctrl+K / Cmd+K) */}
+      <Dialog open={commandOpen} onOpenChange={setCommandOpen}>
+        <DialogContent className="max-w-lg p-0 overflow-hidden gap-0">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Command Palette</DialogTitle>
+            <DialogDescription>Jump to any module or search tasks.</DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input
+              autoFocus
+              value={commandQuery}
+              onChange={(e) => setCommandQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && filteredCommandModules.length > 0) {
+                  e.preventDefault();
+                  router.push(filteredCommandModules[0].href);
+                  setCommandOpen(false);
+                  setCommandQuery("");
+                }
+              }}
+              placeholder="Jump to module or search tasks..."
+              className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            />
+          </div>
+          <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+            {commandQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  router.push(`/tasks?q=${encodeURIComponent(commandQuery.trim())}`);
+                  setCommandOpen(false);
+                  setCommandQuery("");
+                }}
+                className="flex w-full items-center justify-between rounded-xl bg-accent/50 px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-accent"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="h-3.5 w-3.5 text-[#2563EB]" />
+                  Search Tasks for &ldquo;{commandQuery.trim()}&rdquo;
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <p className="px-2.5 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Workspace Modules
+            </p>
+            {filteredCommandModules.map((mod) => (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => {
+                  router.push(mod.href);
+                  setCommandOpen(false);
+                  setCommandQuery("");
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors hover:bg-muted/70"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                    <ModuleIcon name={mod.icon} className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-foreground">{mod.label}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{mod.description}</p>
+                  </div>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

@@ -55,6 +55,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import {
   PageTransition,
+  ScrollRevealSection,
   StaggerContainer,
   StaggerItem,
 } from "@/components/motion/motion-primitives";
@@ -991,6 +992,7 @@ export default async function DashboardPage({
       </div>
 
       {/* Team Performance Overview + Recent Project Activities */}
+      <ScrollRevealSection>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
@@ -1098,8 +1100,10 @@ export default async function DashboardPage({
           </CardContent>
         </Card>
       </div>
+      </ScrollRevealSection>
 
       {/* Role-aware Workspace Modules */}
+      <ScrollRevealSection delay={0.05}>
       <Card>
         <CardHeader>
           <CardTitle>Workspace Modules</CardTitle>
@@ -1132,6 +1136,7 @@ export default async function DashboardPage({
           </div>
         </CardContent>
       </Card>
+      </ScrollRevealSection>
     </PageTransition>
   );
 }

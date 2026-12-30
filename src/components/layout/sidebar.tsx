@@ -3,8 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, ChevronsLeft, ChevronsRight, Sparkles } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
+  Moon,
+  Settings,
+  Sparkles,
+  Sun,
+} from "lucide-react";
 import { APP_MODULES, NAV_GROUPS } from "@/lib/navigation";
 import { cn, getInitials, hasMinRole, ROLE_META } from "@/lib/utils";
 import { useAccentTheme } from "@/components/providers/accent-theme-provider";
@@ -37,9 +47,15 @@ export function Sidebar({
   className,
 }: SidebarProps) {
   const pathname = usePathname();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
   const roleMeta = ROLE_META[profile.role];
   const { preset } = useAccentTheme();
   const [closedGroups, setClosedGroups] = React.useState<Set<string>>(() => new Set());
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const groupedModules = React.useMemo(() => {
     return NAV_GROUPS.map((group) => ({
@@ -238,8 +254,54 @@ export function Sidebar({
           })}
         </nav>
 
-        {/* User Profile & Expand Footer */}
-        <div className="relative z-10 shrink-0 border-t border-white/[0.08] p-3">
+        {/* User Profile, Quick Shortcuts & Expand Footer */}
+        <div className="relative z-10 shrink-0 space-y-2 border-t border-white/[0.08] p-3">
+          {!collapsed && (
+            <div className="flex items-center justify-between gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5">
+              <Link
+                href="/notifications"
+                onClick={onNavigate}
+                title="Notifications"
+                className="relative flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1 text-[11px] font-medium text-slate-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                <span>Alerts</span>
+                {unreadCount > 0 && (
+                  <span
+                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white"
+                    style={{ backgroundColor: preset.primary }}
+                  >
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Link>
+              <span className="h-4 w-px bg-white/10" />
+              <Link
+                href="/settings"
+                onClick={onNavigate}
+                title="Workspace Settings"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1 text-[11px] font-medium text-slate-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                <span>Settings</span>
+              </Link>
+              <span className="h-4 w-px bg-white/10" />
+              <button
+                type="button"
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                title="Toggle light/dark theme"
+                aria-label="Toggle theme"
+                className="flex h-7 w-8 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+              >
+                {mounted && resolvedTheme === "dark" ? (
+                  <Sun className="h-3.5 w-3.5 text-amber-300" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          )}
+
           {onToggleCollapse && collapsed ? (
             <Tooltip>
               <TooltipTrigger asChild>

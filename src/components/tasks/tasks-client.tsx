@@ -463,12 +463,12 @@ export function TasksClient({
           }
         />
       ) : (
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-sm">
+              <table className="enterprise-table w-full min-w-[820px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                  <tr>
                     <th className="px-5 py-3">Task</th>
                     <th className="px-3 py-3">Owner</th>
                     <th className="px-3 py-3">Priority</th>

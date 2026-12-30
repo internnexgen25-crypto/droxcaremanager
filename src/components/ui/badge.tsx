@@ -9,10 +9,12 @@ const badgeVariants = cva(
       variant: {
         default:
           "bg-[#FFF2EA] text-[#C94500] border border-[#FFAC80]/70 dark:bg-[#FF5800]/20 dark:text-[#FFAC80] dark:border-[#FF5800]/40",
-        navy: "bg-[#121214] text-white dark:bg-[#FF5800] dark:text-white",
+        navy: "bg-[#0B1120] text-white dark:bg-[#2563EB] dark:text-white",
         orange: "bg-[#FF5800] text-white shadow-sm",
+        indigo:
+          "bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60",
         secondary:
-          "bg-[#F4F5F7] text-[#424242] border border-slate-200/80 dark:bg-[#241A21] dark:text-slate-300 dark:border-[#3A2B36]",
+          "bg-secondary text-secondary-foreground border border-border/80 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700/70",
         success:
           "bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60",
         warning:

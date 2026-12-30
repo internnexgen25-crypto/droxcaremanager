@@ -3,7 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Calendar, Plus, Sparkles, UserCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  Plus,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
 import { useAccentTheme } from "@/components/providers/accent-theme-provider";
 import { AnimatedProgressRing, EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { cn } from "@/lib/utils";
@@ -19,6 +25,22 @@ interface DashboardHeroProps {
   canCreateProjects: boolean;
 }
 
+function getIstGreeting(): string {
+  try {
+    const hourStr = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "numeric",
+      hour12: false,
+    }).format(new Date());
+    const h = Number(hourStr);
+    if (h < 12) return "Good morning";
+    if (h < 17) return "Good afternoon";
+    return "Good evening";
+  } catch {
+    return "Welcome back";
+  }
+}
+
 export function DashboardHero({
   firstName,
   roleLabel,
@@ -30,6 +52,11 @@ export function DashboardHero({
   canCreateProjects,
 }: DashboardHeroProps) {
   const { preset } = useAccentTheme();
+  const [greeting, setGreeting] = React.useState("Welcome back");
+
+  React.useEffect(() => {
+    setGreeting(getIstGreeting());
+  }, []);
 
   return (
     <motion.section
@@ -38,7 +65,7 @@ export function DashboardHero({
       transition={{ duration: 0.42, ease: EASE_STANDARD }}
       className="relative overflow-hidden rounded-3xl border border-white/10 p-6 text-white shadow-elevated sm:p-8"
       style={{
-        background: `linear-gradient(125deg, #070B14 0%, #0F172A 52%, ${preset.primary}44 100%)`,
+        background: `linear-gradient(125deg, #060913 0%, #0D1528 52%, ${preset.primary}44 100%)`,
       }}
     >
       {/* Subtle futuristic dot grid overlay */}
@@ -47,11 +74,11 @@ export function DashboardHero({
         className="enterprise-grid-pattern pointer-events-none absolute inset-0 opacity-25"
       />
 
-      {/* Ambient electric glow orbs */}
+      {/* Ambient electric glow orbs (GPU transform/opacity only) */}
       <motion.div
         aria-hidden="true"
-        animate={{ scale: [1, 1.16, 1], opacity: [0.35, 0.55, 0.35] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+        animate={{ scale: [1, 1.14, 1], opacity: [0.35, 0.55, 0.35] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
         className="pointer-events-none absolute -right-14 -top-20 h-72 w-72 rounded-full blur-3xl"
         style={{ background: preset.gradient }}
       />
@@ -61,9 +88,10 @@ export function DashboardHero({
       />
 
       <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-0.5 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
               <Sparkles className="h-3 w-3" style={{ color: preset.secondary }} />
               Droxcare Command Center
             </span>
@@ -78,7 +106,7 @@ export function DashboardHero({
           </div>
 
           <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-            Welcome back,{" "}
+            {greeting},{" "}
             <span
               className="bg-clip-text text-transparent"
               style={{ backgroundImage: preset.gradient }}
@@ -86,25 +114,25 @@ export function DashboardHero({
               {firstName}
             </span>
           </h1>
-          <p className="max-w-2xl text-xs text-slate-300 sm:text-sm">
+          <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
             {departmentName ? `${departmentName} · ` : ""}
             {dateLabel} (IST)
             {totalTasks > 0
               ? ` · ${completionRate}% overall completion across ${totalTasks} tracked deliverables`
-              : " · Enterprise workspace primed for execution"}
+              : " · Enterprise workspace primed for real-time execution"}
           </p>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
             <Link
               href="/my-workspace"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:bg-white/15"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/15"
             >
               <UserCheck className="h-4 w-4" style={{ color: preset.secondary }} />
               My Workspace
             </Link>
             <Link
               href="/calendar"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:bg-white/15"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/15"
             >
               <Calendar className="h-4 w-4" style={{ color: preset.secondary }} />
               Timeline
@@ -112,7 +140,7 @@ export function DashboardHero({
             {canCreateProjects && (
               <Link
                 href="/meetings"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:bg-white/15"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/15"
               >
                 <Plus className="h-4 w-4" style={{ color: preset.secondary }} />
                 Meeting
@@ -120,7 +148,7 @@ export function DashboardHero({
             )}
             <Link
               href="/tasks"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:brightness-110"
               style={{ background: preset.gradient }}
             >
               Open Tasks
@@ -130,10 +158,10 @@ export function DashboardHero({
         </div>
 
         {/* Live Telemetry Progress Ring */}
-        <div className="hidden shrink-0 items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.05] px-5 py-4 backdrop-blur-md sm:inline-flex">
+        <div className="hidden shrink-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-4 backdrop-blur-md shadow-inner sm:inline-flex">
           <AnimatedProgressRing
             value={completionRate}
-            size={96}
+            size={98}
             strokeWidth={8}
             colorFrom={preset.primary}
             colorTo={preset.secondary}

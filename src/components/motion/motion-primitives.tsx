@@ -262,10 +262,32 @@ export function SkeletonPulse({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded-xl bg-muted/70 dark:bg-slate-800/60",
+        "shimmer-overlay relative overflow-hidden rounded-2xl bg-muted/75 dark:bg-slate-800/65",
         className
       )}
     />
+  );
+}
+
+export function ScrollRevealSection({
+  children,
+  className,
+  delay = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: 0.36, delay, ease: EASE_STANDARD }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   );
 }
 
