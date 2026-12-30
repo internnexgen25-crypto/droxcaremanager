@@ -11,8 +11,12 @@ import type {
   ChatAttachment,
   ChatConversationType,
   ChatMessage,
+  ChatMessageEffect,
   ChatMessageType,
+  ChatPoll,
+  ChatScheduledMessage,
   ChatUserSettings,
+  WallpaperConfig,
 } from "@/types/database";
 
 const ALLOWED_WALLPAPERS = new Set([
@@ -217,6 +221,7 @@ export async function sendChatMessageAction(input: {
   conversationId: string;
   body: string;
   messageType?: ChatMessageType;
+  effect?: ChatMessageEffect | null;
   replyToId?: string | null;
   forwardedFromId?: string | null;
   forwardedFromName?: string | null;
@@ -268,6 +273,9 @@ export async function sendChatMessageAction(input: {
   }
 
   const msgType: ChatMessageType = input.messageType || "text";
+  if (msgType === "announcement" && member.role !== "admin") {
+    return { ok: false, message: "Only group administrators can send official announcements." };
+  }
   const bodyFallback =
     trimmed ||
     (hasAttachments
@@ -285,6 +293,7 @@ export async function sendChatMessageAction(input: {
       sender_id: ctx.userId,
       body: bodyFallback,
       message_type: msgType,
+      effect: input.effect ?? null,
       reply_to_id: input.replyToId || null,
       forwarded_from_id: input.forwardedFromId || null,
       forwarded_from_name: input.forwardedFromName || null,
@@ -727,7 +736,10 @@ export async function updateConversationPrefsAction(
     isPinned?: boolean;
     isArchived?: boolean;
     isMuted?: boolean;
+    isFavorite?: boolean;
     isMarkedUnread?: boolean;
+    customNickname?: string | null;
+    wallpaperOverride?: WallpaperConfig | null;
     clearHistory?: boolean;
     deleteForMe?: boolean;
   }
@@ -743,7 +755,12 @@ export async function updateConversationPrefsAction(
   if (prefs.isPinned !== undefined) payload.is_pinned = prefs.isPinned;
   if (prefs.isArchived !== undefined) payload.is_archived = prefs.isArchived;
   if (prefs.isMuted !== undefined) payload.is_muted = prefs.isMuted;
+  if (prefs.isFavorite !== undefined) payload.is_favorite = prefs.isFavorite;
   if (prefs.isMarkedUnread !== undefined) payload.is_marked_unread = prefs.isMarkedUnread;
+  if (prefs.customNickname !== undefined) {
+    payload.custom_nickname = prefs.customNickname ? sanitizeText(prefs.customNickname, 80) : null;
+  }
+  if (prefs.wallpaperOverride !== undefined) payload.wallpaper_override = prefs.wallpaperOverride;
   if (prefs.clearHistory) payload.cleared_at = nowIso;
   if (prefs.deleteForMe) {
     payload.cleared_at = nowIso;
@@ -1032,7 +1049,9 @@ export async function updateChatUserSettingsAction(input: {
   enterToSend: boolean;
   autoDownloadMedia: boolean;
   wallpaper: string;
+  wallpaperConfig?: WallpaperConfig | null;
   statusMessage?: string;
+  presenceState?: "available" | "in_meeting" | "dnd";
 }): Promise<ActionResult & { settings?: ChatUserSettings }> {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return { ok: false, message: "Supabase is not configured." };
@@ -1054,6 +1073,7 @@ export async function updateChatUserSettingsAction(input: {
         enter_to_send: input.enterToSend,
         auto_download_media: input.autoDownloadMedia,
         wallpaper,
+        ...(input.wallpaperConfig !== undefined ? { wallpaper_config: input.wallpaperConfig ?? {} } : {}),
       },
       { onConflict: "user_id" }
     )
@@ -1062,14 +1082,285 @@ export async function updateChatUserSettingsAction(input: {
 
   if (error) return { ok: false, message: error.message };
 
+  const profileUpdates: Record<string, unknown> = {};
   if (input.statusMessage !== undefined) {
-    await supabase
-      .from("profiles")
-      .update({ status_message: sanitizeText(input.statusMessage, 160) || "Available" })
-      .eq("id", ctx.userId);
+    profileUpdates.status_message = sanitizeText(input.statusMessage, 160) || "Available";
+  }
+  if (input.presenceState !== undefined) {
+    profileUpdates.presence_state = input.presenceState;
+  }
+  if (Object.keys(profileUpdates).length > 0) {
+    await supabase.from("profiles").update(profileUpdates).eq("id", ctx.userId);
   }
 
-  return { ok: true, settings: data as ChatUserSettings, message: "Chat settings saved." };
+  return { ok: true, settings: data as ChatUserSettings, message: "MChat settings saved." };
+}
+
+export async function updatePresenceStateAction(
+  presenceState: "available" | "in_meeting" | "dnd"
+): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase unavailable." };
+  const ctx = await getSessionContext();
+  if (!ctx) return { ok: false, message: "Authentication required." };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ presence_state: presenceState, last_seen_at: new Date().toISOString() })
+    .eq("id", ctx.userId);
+  if (error) return { ok: false, message: error.message };
+  return { ok: true };
+}
+
+export async function createPollAction(input: {
+  conversationId: string;
+  question: string;
+  options: string[];
+  allowMultiple: boolean;
+}): Promise<ActionResult & { messageRecord?: ChatMessage; pollRecord?: ChatPoll }> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase unavailable." };
+  const ctx = await getSessionContext();
+  if (!ctx) return { ok: false, message: "Authentication required." };
+
+  const member = await assertChatMember(supabase, input.conversationId, ctx.userId);
+  if (!member) return { ok: false, message: "You are not a member of this chat." };
+
+  const cleanQ = sanitizeText(input.question, 240);
+  const cleanOpts = input.options.map((o) => sanitizeText(o, 100)).filter(Boolean).slice(0, 8);
+  if (cleanQ.length < 2 || cleanOpts.length < 2) {
+    return { ok: false, message: "Provide a question and at least 2 options." };
+  }
+
+  const { data: msg, error: msgErr } = await supabase
+    .from("chat_messages")
+    .insert({
+      conversation_id: input.conversationId,
+      sender_id: ctx.userId,
+      message_type: "poll",
+      body: `Poll: ${cleanQ}`,
+    })
+    .select("*")
+    .single();
+
+  if (msgErr || !msg) return { ok: false, message: msgErr?.message || "Failed to create poll." };
+
+  const { data: poll, error: pollErr } = await supabase
+    .from("chat_polls")
+    .insert({
+      conversation_id: input.conversationId,
+      message_id: msg.id,
+      creator_id: ctx.userId,
+      question: cleanQ,
+      options: cleanOpts,
+      allow_multiple: input.allowMultiple,
+    })
+    .select("*")
+    .single();
+
+  if (pollErr || !poll) return { ok: false, message: pollErr?.message || "Failed to store poll." };
+  return { ok: true, messageRecord: msg as ChatMessage, pollRecord: poll as ChatPoll };
+}
+
+export async function votePollAction(input: {
+  pollId: string;
+  conversationId: string;
+  optionIndex: number;
+  allowMultiple: boolean;
+}): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase unavailable." };
+  const ctx = await getSessionContext();
+  if (!ctx) return { ok: false, message: "Authentication required." };
+
+  const { data: poll } = await supabase
+    .from("chat_polls")
+    .select("is_closed")
+    .eq("id", input.pollId)
+    .maybeSingle();
+  if (!poll || poll.is_closed) return { ok: false, message: "This poll is closed." };
+
+  const { data: existing } = await supabase
+    .from("chat_poll_votes")
+    .select("id")
+    .eq("poll_id", input.pollId)
+    .eq("user_id", ctx.userId)
+    .eq("option_index", input.optionIndex)
+    .maybeSingle();
+
+  if (existing) {
+    await supabase.from("chat_poll_votes").delete().eq("id", existing.id);
+    return { ok: true };
+  }
+
+  if (!input.allowMultiple) {
+    await supabase
+      .from("chat_poll_votes")
+      .delete()
+      .eq("poll_id", input.pollId)
+      .eq("user_id", ctx.userId);
+  }
+
+  const { error } = await supabase.from("chat_poll_votes").insert({
+    poll_id: input.pollId,
+    conversation_id: input.conversationId,
+    user_id: ctx.userId,
+    option_index: input.optionIndex,
+  });
+
+  if (error) return { ok: false, message: error.message };
+  return { ok: true };
+}
+
+export async function scheduleChatMessageAction(input: {
+  conversationId: string;
+  body: string;
+  scheduledForIso: string;
+  effect?: ChatMessageEffect | null;
+}): Promise<ActionResult & { scheduledRecord?: ChatScheduledMessage }> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase unavailable." };
+  const ctx = await getSessionContext();
+  if (!ctx) return { ok: false, message: "Authentication required." };
+
+  const member = await assertChatMember(supabase, input.conversationId, ctx.userId);
+  if (!member) return { ok: false, message: "Membership required." };
+
+  const cleanBody = sanitizeText(input.body, 4000);
+  if (!cleanBody) return { ok: false, message: "Message cannot be empty." };
+  const targetMs = new Date(input.scheduledForIso).getTime();
+  if (!Number.isFinite(targetMs) || targetMs <= Date.now()) {
+    return { ok: false, message: "Select a future date and time." };
+  }
+
+  const { data, error } = await supabase
+    .from("chat_scheduled_messages")
+    .insert({
+      conversation_id: input.conversationId,
+      sender_id: ctx.userId,
+      body: cleanBody,
+      message_type: "text",
+      effect: input.effect ?? null,
+      scheduled_for: new Date(targetMs).toISOString(),
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) return { ok: false, message: error?.message || "Scheduling failed." };
+  return { ok: true, scheduledRecord: data as ChatScheduledMessage, message: "Message scheduled." };
+}
+
+export async function updateScheduledMessageAction(input: {
+  id: string;
+  body?: string;
+  scheduledForIso?: string;
+  cancel?: boolean;
+}): Promise<ActionResult & { scheduledRecord?: ChatScheduledMessage }> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase unavailable." };
+  const ctx = await getSessionContext();
+  if (!ctx) return { ok: false, message: "Authentication required." };
+
+  const updates: Record<string, unknown> = {};
+  if (input.cancel) updates.status = "cancelled";
+  if (input.body !== undefined) updates.body = sanitizeText(input.body, 4000);
+  if (input.scheduledForIso) updates.scheduled_for = new Date(input.scheduledForIso).toISOString();
+
+  const { data, error } = await supabase
+    .from("chat_scheduled_messages")
+    .update(updates)
+    .eq("id", input.id)
+    .eq("sender_id", ctx.userId)
+    .select("*")
+    .single();
+
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, scheduledRecord: data as ChatScheduledMessage };
+}
+
+export async function dispatchDueScheduledMessagesAction(): Promise<{ dispatched: number }> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { dispatched: 0 };
+  const ctx = await getSessionContext();
+  if (!ctx) return { dispatched: 0 };
+
+  const nowIso = new Date().toISOString();
+  const { data: due } = await supabase
+    .from("chat_scheduled_messages")
+    .select("*")
+    .eq("sender_id", ctx.userId)
+    .eq("status", "pending")
+    .lte("scheduled_for", nowIso)
+    .limit(20);
+
+  let count = 0;
+  for (const row of due ?? []) {
+    const res = await sendChatMessageAction({
+      conversationId: row.conversation_id,
+      body: row.body,
+      messageType: (row.message_type as ChatMessageType) || "text",
+      effect: (row.effect as ChatMessageEffect) || null,
+    });
+    if (res.ok && res.messageRecord) {
+      await supabase
+        .from("chat_scheduled_messages")
+        .update({ status: "sent", sent_message_id: res.messageRecord.id })
+        .eq("id", row.id);
+      count += 1;
+    }
+  }
+  return { dispatched: count };
+}
+
+export async function createMessageReminderAction(input: {
+  conversationId: string;
+  messageId: string;
+  remindAtIso: string;
+  note?: string;
+}): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase unavailable." };
+  const ctx = await getSessionContext();
+  if (!ctx) return { ok: false, message: "Authentication required." };
+
+  const targetMs = new Date(input.remindAtIso).getTime();
+  if (!Number.isFinite(targetMs) || targetMs <= Date.now()) {
+    return { ok: false, message: "Choose a future reminder time." };
+  }
+
+  const { error } = await supabase.from("chat_message_reminders").insert({
+    user_id: ctx.userId,
+    conversation_id: input.conversationId,
+    message_id: input.messageId,
+    remind_at: new Date(targetMs).toISOString(),
+    note: input.note ? sanitizeText(input.note, 200) : null,
+  });
+
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: "Reminder set for this message." };
+}
+
+export async function translateMessageAction(
+  text: string,
+  targetLang: string
+): Promise<{ ok: boolean; translatedText?: string; message?: string }> {
+  const clean = sanitizeText(text, 500);
+  if (!clean) return { ok: false, message: "Nothing to translate." };
+  try {
+    const langPair = `en|${targetLang}`;
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${encodeURIComponent(langPair)}`;
+    const res = await fetch(url, { next: { revalidate: 3600 } });
+    if (!res.ok) throw new Error("Translation service unreachable");
+    const json = (await res.json()) as {
+      responseData?: { translatedText?: string };
+      responseStatus?: number;
+    };
+    const out = json.responseData?.translatedText;
+    if (!out) throw new Error("Translation unavailable");
+    return { ok: true, translatedText: out };
+  } catch {
+    return { ok: false, message: "Translation service temporarily unavailable." };
+  }
 }
 
 export async function updateChatPresenceAction(): Promise<void> {

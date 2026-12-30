@@ -5,19 +5,24 @@ import {
   Activity,
   BarChart3,
   Bell,
+  CalendarClock,
   Check,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Download,
   FolderKanban,
   Forward,
   HardDrive,
+  Keyboard,
   Loader2,
   MessageCircle,
+  Paintbrush,
   Plus,
   Search,
   Shield,
+  Trash2,
   Users,
   ZoomIn,
   ZoomOut,
@@ -31,6 +36,7 @@ import type {
   ChatConversationType,
   ChatMessage,
   ChatMessageReceipt,
+  ChatScheduledMessage,
   ChatUserSettings,
 } from "@/types/database";
 import {
@@ -684,12 +690,16 @@ export function ChatSettingsDialog({
   onOpenChange,
   settings,
   statusMessage,
+  presenceState = "available",
+  onOpenWallpaperStudio,
   onSave,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   settings: ChatUserSettings;
   statusMessage: string;
+  presenceState?: "available" | "in_meeting" | "dnd";
+  onOpenWallpaperStudio?: () => void;
   onSave: (next: {
     soundEnabled: boolean;
     desktopNotifications: boolean;
@@ -700,6 +710,7 @@ export function ChatSettingsDialog({
     autoDownloadMedia: boolean;
     wallpaper: string;
     statusMessage: string;
+    presenceState: "available" | "in_meeting" | "dnd";
   }) => Promise<void>;
 }) {
   const [form, setForm] = React.useState({
@@ -712,6 +723,7 @@ export function ChatSettingsDialog({
     autoDownloadMedia: settings.auto_download_media,
     wallpaper: settings.wallpaper,
     statusMessage,
+    presenceState,
   });
   const [saving, setSaving] = React.useState(false);
 
@@ -741,18 +753,54 @@ export function ChatSettingsDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="cs-about">About / Status Message</Label>
-            <Input
-              id="cs-about"
-              value={form.statusMessage}
-              onChange={(e) => setForm((f) => ({ ...f, statusMessage: e.target.value }))}
-              placeholder="e.g., In deep work until 4 PM IST"
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="cs-about">About / Status Message</Label>
+              <Input
+                id="cs-about"
+                value={form.statusMessage}
+                onChange={(e) => setForm((f) => ({ ...f, statusMessage: e.target.value }))}
+                placeholder="e.g., In deep work until 4 PM IST"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cs-pres">Availability Status</Label>
+              <SelectField
+                id="cs-pres"
+                value={form.presenceState}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    presenceState: e.target.value as "available" | "in_meeting" | "dnd",
+                  }))
+                }
+              >
+                <option value="available">Available (Online)</option>
+                <option value="in_meeting">In a Meeting</option>
+                <option value="dnd">Do Not Disturb</option>
+              </SelectField>
+            </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label>Chat Wallpaper</Label>
+            <div className="flex items-center justify-between">
+              <Label>Chat Wallpaper</Label>
+              {onOpenWallpaperStudio && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5 text-[11px]"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onOpenWallpaperStudio();
+                  }}
+                >
+                  <Paintbrush className="h-3 w-3 text-[#FF5800]" />
+                  Open Wallpaper Studio
+                </Button>
+              )}
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {CHAT_WALLPAPERS.map((wp) => (
                 <button
@@ -938,6 +986,366 @@ export function ChatAdminOverviewDialog({
             </div>
           </div>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function CreatePollDialog({
+  open,
+  onOpenChange,
+  onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onCreate: (payload: {
+    question: string;
+    options: string[];
+    allowMultiple: boolean;
+  }) => Promise<boolean>;
+}) {
+  const [question, setQuestion] = React.useState("");
+  const [options, setOptions] = React.useState(["", ""]);
+  const [allowMultiple, setAllowMultiple] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    const ok = await onCreate({ question, options, allowMultiple });
+    setSubmitting(false);
+    if (ok) {
+      setQuestion("");
+      setOptions(["", ""]);
+      setAllowMultiple(false);
+      onOpenChange(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-[#2563EB]" />
+            Create Group Poll
+          </DialogTitle>
+          <DialogDescription>
+            Collect live votes from conversation participants.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1">
+            <Label htmlFor="poll-q">Question</Label>
+            <Input
+              id="poll-q"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="e.g., Best time for sprint review?"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Options</Label>
+            {options.map((opt, idx) => (
+              <div key={idx} className="flex gap-1.5">
+                <Input
+                  value={opt}
+                  onChange={(e) =>
+                    setOptions((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                  }
+                  placeholder={`Option ${idx + 1}`}
+                  required={idx < 2}
+                />
+                {options.length > 2 && (
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setOptions((prev) => prev.filter((_, i) => i !== idx))}
+                  >
+                    <Trash2 className="h-4 w-4 text-rose-500" />
+                  </Button>
+                )}
+              </div>
+            ))}
+            {options.length < 6 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setOptions((prev) => [...prev, ""])}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Option
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-border p-3">
+            <span className="text-xs font-medium">Allow multiple answers</span>
+            <Switch checked={allowMultiple} onCheckedChange={setAllowMultiple} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              Post Poll
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ScheduleMessageDialog({
+  open,
+  onOpenChange,
+  initialBody,
+  scheduledList,
+  onSchedule,
+  onCancelScheduled,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  initialBody: string;
+  scheduledList: ChatScheduledMessage[];
+  onSchedule: (body: string, scheduledForIso: string) => Promise<boolean>;
+  onCancelScheduled: (id: string) => Promise<void>;
+}) {
+  const [body, setBody] = React.useState(initialBody);
+  const [dateTime, setDateTime] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setBody(initialBody);
+      const d = new Date(Date.now() + 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      setDateTime(
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+      );
+    }
+  }, [open, initialBody]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <CalendarClock className="h-4 w-4 text-[#FF5800]" />
+            Schedule Message
+          </DialogTitle>
+          <DialogDescription>
+            Send a message automatically at a chosen date and time.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!dateTime || !body.trim()) return;
+            setSaving(true);
+            const ok = await onSchedule(body, new Date(dateTime).toISOString());
+            setSaving(false);
+            if (ok) onOpenChange(false);
+          }}
+          className="space-y-3"
+        >
+          <div className="space-y-1">
+            <Label htmlFor="sched-body">Message</Label>
+            <Textarea
+              id="sched-body"
+              rows={3}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Write your scheduled update..."
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sched-dt">Send At (Local / IST)</Label>
+            <Input
+              id="sched-dt"
+              type="datetime-local"
+              value={dateTime}
+              onChange={(e) => setDateTime(e.target.value)}
+              required
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Close
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              Schedule Message
+            </Button>
+          </DialogFooter>
+        </form>
+
+        {scheduledList.length > 0 && (
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-xs font-bold text-foreground">
+              Pending Scheduled Messages ({scheduledList.length})
+            </p>
+            <div className="max-h-40 space-y-1.5 overflow-y-auto">
+              {scheduledList.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border p-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{item.body}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      <Clock className="mr-1 inline h-3 w-3" />
+                      {formatIST(item.scheduled_for, "dd MMM yyyy, hh:mm a")} IST
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-rose-500"
+                    onClick={() => void onCancelScheduled(item.id)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function MessageReminderDialog({
+  message,
+  onClose,
+  onSave,
+}: {
+  message: ChatMessage | null;
+  onClose: () => void;
+  onSave: (remindAtIso: string, note: string) => Promise<void>;
+}) {
+  const [dateTime, setDateTime] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (message) {
+      const d = new Date(Date.now() + 3600_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      setDateTime(
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+      );
+      setNote(message.body.slice(0, 120));
+    }
+  }, [message]);
+
+  if (!message) return null;
+
+  return (
+    <Dialog open={Boolean(message)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-[#FF5800]" />
+            Set Message Reminder
+          </DialogTitle>
+          <DialogDescription>
+            Receive an alert to revisit this important message later.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!dateTime) return;
+            setSaving(true);
+            await onSave(new Date(dateTime).toISOString(), note);
+            setSaving(false);
+            onClose();
+          }}
+          className="space-y-3"
+        >
+          <div className="space-y-1">
+            <Label htmlFor="rem-dt">Remind At</Label>
+            <Input
+              id="rem-dt"
+              type="datetime-local"
+              value={dateTime}
+              onChange={(e) => setDateTime(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="rem-note">Reminder Note</Label>
+            <Input
+              id="rem-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Follow up on..."
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              Set Reminder
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ShortcutsReferenceDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
+  const shortcuts = [
+    { keys: "Ctrl / Cmd + K", desc: "Focus conversation search" },
+    { keys: "Ctrl / Cmd + N", desc: "Start new direct message" },
+    { keys: "Ctrl / Cmd + Shift + M", desc: "Toggle mute on active chat" },
+    { keys: "Arrow Up / Down", desc: "Navigate conversation list" },
+    { keys: "Enter", desc: "Send message (when enabled)" },
+    { keys: "Shift + Enter", desc: "Insert newline in message" },
+    { keys: "Double-Click / Tap", desc: "Quick heart reaction on message" },
+    { keys: "Esc", desc: "Close info panel or active popup" },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Keyboard className="h-4 w-4 text-[#2563EB]" />
+            MChat Keyboard Shortcuts
+          </DialogTitle>
+          <DialogDescription>
+            Speed through conversations with power-user shortcuts.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="divide-y divide-border/70 rounded-xl border border-border">
+          {shortcuts.map((s) => (
+            <div key={s.keys} className="flex items-center justify-between px-3.5 py-2.5 text-xs">
+              <span className="text-muted-foreground">{s.desc}</span>
+              <kbd className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                {s.keys}
+              </kbd>
+            </div>
+          ))}
+        </div>
       </DialogContent>
     </Dialog>
   );

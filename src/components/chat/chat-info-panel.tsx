@@ -15,9 +15,11 @@ import {
   Link2,
   Loader2,
   LogOut,
+  Paintbrush,
   Pin,
   Search,
   Shield,
+  Star,
   Trash2,
   UserMinus,
   UserPlus,
@@ -57,6 +59,7 @@ export function ChatInfoPanel({
   onOpenLightbox,
   onSearchBackend,
   onTogglePref,
+  onOpenWallpaperStudio,
   onUpdateGroup,
   onManageMember,
 }: {
@@ -79,9 +82,12 @@ export function ChatInfoPanel({
     isPinned?: boolean;
     isArchived?: boolean;
     isMuted?: boolean;
+    isFavorite?: boolean;
+    customNickname?: string | null;
     clearHistory?: boolean;
     deleteForMe?: boolean;
   }) => Promise<void>;
+  onOpenWallpaperStudio?: () => void;
   onUpdateGroup: (payload: {
     name: string;
     description: string;
@@ -241,41 +247,65 @@ export function ChatInfoPanel({
             </div>
 
             {/* Quick Organization Actions */}
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-4 gap-1.5 text-center">
               <button
                 type="button"
                 onClick={() => void onTogglePref({ isPinned: !conv.myMembership?.is_pinned })}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border p-2.5 text-[11px] font-medium transition-colors",
+                  "flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-medium transition-colors",
                   conv.myMembership?.is_pinned ? "border-[#FF5800] text-[#FF5800]" : "border-border hover:bg-muted/50"
                 )}
               >
-                <Pin className="h-4 w-4" />
+                <Pin className="h-3.5 w-3.5" />
                 {conv.myMembership?.is_pinned ? "Unpin" : "Pin"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void onTogglePref({ isFavorite: !conv.myMembership?.is_favorite })}
+                className={cn(
+                  "flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-medium transition-colors",
+                  conv.myMembership?.is_favorite ? "border-amber-500 text-amber-600" : "border-border hover:bg-muted/50"
+                )}
+              >
+                <Star className={cn("h-3.5 w-3.5", conv.myMembership?.is_favorite && "fill-current")} />
+                {conv.myMembership?.is_favorite ? "Starred" : "Favorite"}
               </button>
               <button
                 type="button"
                 onClick={() => void onTogglePref({ isMuted: !conv.myMembership?.is_muted })}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border p-2.5 text-[11px] font-medium transition-colors",
+                  "flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-medium transition-colors",
                   conv.myMembership?.is_muted ? "border-amber-500 text-amber-600" : "border-border hover:bg-muted/50"
                 )}
               >
-                {conv.myMembership?.is_muted ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+                {conv.myMembership?.is_muted ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
                 {conv.myMembership?.is_muted ? "Unmute" : "Mute"}
               </button>
               <button
                 type="button"
                 onClick={() => void onTogglePref({ isArchived: !conv.myMembership?.is_archived })}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border p-2.5 text-[11px] font-medium transition-colors",
+                  "flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-medium transition-colors",
                   conv.myMembership?.is_archived ? "border-blue-500 text-blue-600" : "border-border hover:bg-muted/50"
                 )}
               >
-                <Archive className="h-4 w-4" />
-                {conv.myMembership?.is_archived ? "Unarchive" : "Archive"}
+                <Archive className="h-3.5 w-3.5" />
+                {conv.myMembership?.is_archived ? "Restore" : "Archive"}
               </button>
             </div>
+
+            {onOpenWallpaperStudio && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full justify-start gap-2 text-xs"
+                onClick={onOpenWallpaperStudio}
+              >
+                <Paintbrush className="h-3.5 w-3.5 text-[#FF5800]" />
+                Customize Chat Wallpaper
+              </Button>
+            )}
 
             {/* Group Admin Settings */}
             {conv.type !== "direct" && isAdmin && (

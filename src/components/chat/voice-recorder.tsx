@@ -16,7 +16,7 @@ export function VoiceMessageRecorder({
   onSendVoice: (file: File, durationSeconds: number) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [phase, setPhase] = React.useState<"recording" | "preview" | "error">("recording");
+  const [phase, setPhase] = React.useState<"recording" | "paused" | "preview" | "error">("recording");
   const [seconds, setSeconds] = React.useState(0);
   const [bars, setBars] = React.useState<number[]>(() => Array(24).fill(18));
   const [audioBlob, setAudioBlob] = React.useState<Blob | null>(null);
@@ -30,7 +30,7 @@ export function VoiceMessageRecorder({
   const audioCtxRef = React.useRef<AudioContext | null>(null);
   const chunksRef = React.useRef<BlobPart[]>([]);
   const audioElRef = React.useRef<HTMLAudioElement | null>(null);
-  const startTimeRef = React.useRef<number>(Date.now());
+  const pausedRef = React.useRef<boolean>(false);
 
   const cleanupMedia = React.useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -72,7 +72,7 @@ export function VoiceMessageRecorder({
 
         recorderRef.current = recorder;
         chunksRef.current = [];
-        startTimeRef.current = Date.now();
+        pausedRef.current = false;
         onRecordingStateChange?.(true);
 
         // Live waveform visualizer via Web Audio AnalyserNode
@@ -128,14 +128,19 @@ export function VoiceMessageRecorder({
     void beginRecording();
 
     const interval = setInterval(() => {
-      setSeconds(Math.floor((Date.now() - startTimeRef.current) / 1000));
-    }, 500);
+      if (!pausedRef.current && recorderRef.current?.state === "recording") {
+        setSeconds((s) => s + 1);
+      }
+    }, 1000);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
       onRecordingStateChange?.(false);
-      if (recorderRef.current && recorderRef.current.state === "recording") {
+      if (
+        recorderRef.current &&
+        (recorderRef.current.state === "recording" || recorderRef.current.state === "paused")
+      ) {
         try {
           recorderRef.current.stop();
         } catch {
@@ -152,14 +157,34 @@ export function VoiceMessageRecorder({
     };
   }, [previewUrl]);
 
+  function handlePauseResume() {
+    const rec = recorderRef.current;
+    if (!rec) return;
+    if (rec.state === "recording") {
+      rec.pause();
+      pausedRef.current = true;
+      setPhase("paused");
+    } else if (rec.state === "paused") {
+      rec.resume();
+      pausedRef.current = false;
+      setPhase("recording");
+    }
+  }
+
   function handleStop() {
-    if (recorderRef.current && recorderRef.current.state === "recording") {
+    if (
+      recorderRef.current &&
+      (recorderRef.current.state === "recording" || recorderRef.current.state === "paused")
+    ) {
       recorderRef.current.stop();
     }
   }
 
   function handleCancel() {
-    if (recorderRef.current && recorderRef.current.state === "recording") {
+    if (
+      recorderRef.current &&
+      (recorderRef.current.state === "recording" || recorderRef.current.state === "paused")
+    ) {
       recorderRef.current.onstop = null;
       recorderRef.current.stop();
     }
@@ -203,9 +228,14 @@ export function VoiceMessageRecorder({
         <Trash2 className="h-4 w-4" />
       </Button>
 
-      {phase === "recording" ? (
+      {phase === "recording" || phase === "paused" ? (
         <>
-          <span className="flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-600" />
+          <span
+            className={cn(
+              "flex h-2.5 w-2.5 shrink-0 rounded-full",
+              phase === "recording" ? "animate-pulse bg-rose-600" : "bg-amber-500"
+            )}
+          />
           <span className="w-11 shrink-0 font-mono text-xs font-bold tabular-nums text-foreground">
             {formatDuration(seconds)}
           </span>
@@ -213,11 +243,25 @@ export function VoiceMessageRecorder({
             {bars.map((h, i) => (
               <span
                 key={i}
-                className="flex-1 rounded-full bg-[#FF5800] transition-all duration-75"
-                style={{ height: `${h}%` }}
+                className={cn(
+                  "flex-1 rounded-full transition-all duration-75",
+                  phase === "paused" ? "bg-muted-foreground/40" : "bg-[#FF5800]"
+                )}
+                style={{ height: phase === "paused" ? "24%" : `${h}%` }}
               />
             ))}
           </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={handlePauseResume}
+            aria-label={phase === "paused" ? "Resume recording" : "Pause recording"}
+            title={phase === "paused" ? "Resume" : "Pause"}
+            className="h-8 w-8 shrink-0 rounded-full"
+          >
+            {phase === "paused" ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+          </Button>
           <Button
             type="button"
             size="sm"

@@ -20,6 +20,7 @@ export type ChatProfileLite = Pick<
   | "department_id"
   | "status_message"
   | "last_seen_at"
+  | "presence_state"
 > & {
   departmentName?: string | null;
   teamNames?: string[];

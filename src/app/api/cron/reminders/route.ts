@@ -99,11 +99,68 @@ export async function GET(request: NextRequest) {
     .lt("follow_up_at", nowIso)
     .select("id");
 
+  // Dispatch due MChat scheduled messages
+  let scheduledChatSent = 0;
+  const { data: dueChats } = await admin
+    .from("chat_scheduled_messages")
+    .select("*")
+    .eq("status", "pending")
+    .lte("scheduled_for", nowIso)
+    .limit(50);
+
+  for (const sc of dueChats ?? []) {
+    const { data: sentMsg } = await admin
+      .from("chat_messages")
+      .insert({
+        conversation_id: sc.conversation_id,
+        sender_id: sc.sender_id,
+        body: sc.body,
+        message_type: sc.message_type || "text",
+        effect: sc.effect ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (sentMsg) {
+      await admin
+        .from("chat_scheduled_messages")
+        .update({ status: "sent", sent_message_id: sentMsg.id })
+        .eq("id", sc.id);
+      scheduledChatSent += 1;
+    }
+  }
+
+  // Trigger due MChat message reminders
+  let chatRemindersSent = 0;
+  const { data: chatReminders } = await admin
+    .from("chat_message_reminders")
+    .select("*")
+    .eq("is_sent", false)
+    .lte("remind_at", nowIso)
+    .limit(50);
+
+  for (const cr of chatReminders ?? []) {
+    await admin.from("notifications").insert({
+      recipient_id: cr.user_id,
+      type: "mention",
+      title: "MChat Message Reminder",
+      message: cr.note || "You set a reminder for a message in MChat.",
+      action_url: `/chat?c=${cr.conversation_id}`,
+    });
+    await admin
+      .from("chat_message_reminders")
+      .update({ is_sent: true })
+      .eq("id", cr.id);
+    chatRemindersSent += 1;
+  }
+
   return NextResponse.json({
     ok: true,
     processedReminders: processed,
     emailsSent: emailed,
     followUpsMarkedMissed: missedCountData?.length ?? 0,
+    scheduledChatSent,
+    chatRemindersSent,
     timestamp: nowIso,
   });
 }

@@ -100,6 +100,7 @@ export interface Profile {
   weekly_capacity_hours: number;
   status_message?: string | null;
   last_seen_at?: string | null;
+  presence_state?: "available" | "in_meeting" | "dnd";
   notification_preferences: NotificationPreferences;
   saved_filter_preferences: Record<string, string>;
   created_at: string;
@@ -538,7 +539,31 @@ export type ChatMessageType =
   | "audio"
   | "system"
   | "task_ref"
-  | "project_ref";
+  | "project_ref"
+  | "poll"
+  | "announcement";
+
+export type ChatMessageEffect =
+  | "celebration"
+  | "confetti"
+  | "sparkles"
+  | "heart_burst"
+  | "neon_glow"
+  | "bounce"
+  | "announcement";
+
+export interface WallpaperConfig {
+  id: string;
+  category?: string;
+  customUrl?: string | null;
+  gradientStart?: string;
+  gradientEnd?: string;
+  pattern?: "none" | "dots" | "grid" | "topo" | "diagonal";
+  opacity?: number;
+  blur?: number;
+  brightness?: number;
+  effect?: "none" | "drift" | "orbs" | "starfield" | "shimmer";
+}
 
 export interface ChatConversation {
   id: string;
@@ -568,7 +593,11 @@ export interface ChatMember {
   is_pinned?: boolean;
   is_archived?: boolean;
   is_muted?: boolean;
+  is_favorite?: boolean;
   is_marked_unread?: boolean;
+  custom_nickname?: string | null;
+  custom_sound?: string | null;
+  wallpaper_override?: WallpaperConfig | null;
   cleared_at?: string | null;
   deleted_at?: string | null;
 }
@@ -633,7 +662,54 @@ export interface ChatUserSettings {
   enter_to_send: boolean;
   auto_download_media: boolean;
   wallpaper: string;
+  wallpaper_config?: WallpaperConfig | null;
   updated_at: string;
+}
+
+export interface ChatPoll {
+  id: string;
+  conversation_id: string;
+  message_id: string;
+  creator_id: string;
+  question: string;
+  options: string[];
+  allow_multiple: boolean;
+  is_closed: boolean;
+  closes_at?: string | null;
+  created_at: string;
+}
+
+export interface ChatPollVote {
+  id: string;
+  poll_id: string;
+  conversation_id: string;
+  user_id: string;
+  option_index: number;
+  created_at: string;
+}
+
+export interface ChatScheduledMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  message_type: string;
+  effect?: ChatMessageEffect | null;
+  scheduled_for: string;
+  status: "pending" | "sent" | "cancelled";
+  sent_message_id?: string | null;
+  created_at: string;
+}
+
+export interface ChatMessageReminder {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  message_id: string;
+  remind_at: string;
+  note?: string | null;
+  is_sent: boolean;
+  created_at: string;
 }
 
 export interface ChatAdminOverview {
@@ -656,6 +732,7 @@ export interface ChatMessage {
   sender_id: string;
   body: string;
   message_type?: ChatMessageType;
+  effect?: ChatMessageEffect | null;
   reply_to_id?: string | null;
   forwarded_from_id?: string | null;
   forwarded_from_name?: string | null;

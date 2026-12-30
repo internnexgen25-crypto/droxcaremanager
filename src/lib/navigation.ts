@@ -175,15 +175,15 @@ export const APP_MODULES: NavItem[] = [
   },
   {
     id: "chat",
-    label: "Group Chat",
+    label: "MChat",
     href: "/chat",
     icon: "MessageCircle",
     group: "collaboration",
-    description: "WhatsApp-style real-time direct messages and team group chats powered by Supabase Realtime.",
+    description: "Next-generation MChat with detached window mode, animated emojis, custom wallpaper studio, voice & real-time sync.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Create direct chats and custom group channels",
-      "Instant real-time message delivery with role badges",
+      "Direct, group, project & team channels with detachable multi-window sync",
+      "Animated emoji stage, Wallpaper Studio, polls, scheduled messages & voice notes",
     ],
   },
   {
