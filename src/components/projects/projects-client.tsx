@@ -11,7 +11,6 @@ import {
   CalendarClock,
   CheckCircle2,
   FolderKanban,
-  Loader2,
   MoreHorizontal,
   Plus,
   Sparkles,
@@ -19,7 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createProjectAction, updateProjectStatusAction } from "@/app/actions/projects";
+import { updateProjectStatusAction } from "@/app/actions/projects";
 import { formatISTDate } from "@/lib/timezone";
 import { cn, getInitials, PRIORITY_META } from "@/lib/utils";
 import type {
@@ -35,15 +34,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -51,7 +41,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input, Label, Textarea } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,68 +73,22 @@ const PROJECT_STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
 export function ProjectsClient({
   projects,
   teams,
-  departments,
-  teamMembers,
   canManageProjects,
   initialTeamFilter = "all",
 }: {
   projects: ProjectSummary[];
   teams: Pick<Team, "id" | "name" | "color">[];
-  departments: Pick<Department, "id" | "name">[];
-  teamMembers: Pick<Profile, "id" | "full_name">[];
+  departments?: Pick<Department, "id" | "name">[];
+  teamMembers?: Pick<Profile, "id" | "full_name">[];
   canManageProjects: boolean;
   initialTeamFilter?: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [submitting, setSubmitting] = React.useState(false);
   const [teamFilter, setTeamFilter] = React.useState(initialTeamFilter);
-
-  const [code, setCode] = React.useState("");
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [color, setColor] = React.useState("#2563EB");
-  const [priority, setPriority] = React.useState<TaskPriority>("high");
-  const [status, setStatus] = React.useState<ProjectStatus>("planning");
-  const [teamId, setTeamId] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  const [ownerId, setOwnerId] = React.useState("");
-  const [startDate, setStartDate] = React.useState("");
-  const [dueDate, setDueDate] = React.useState("");
 
   const scoped = projects.filter((p) => teamFilter === "all" || p.team_id === teamFilter);
   const activeList = scoped.filter((p) => p.status !== "completed" && p.status !== "cancelled");
   const completedList = scoped.filter((p) => p.status === "completed");
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    const result = await createProjectAction({
-      code,
-      name,
-      description,
-      color,
-      priority,
-      status,
-      teamId,
-      departmentId,
-      ownerId,
-      startDate,
-      dueDate,
-    });
-    setSubmitting(false);
-    if (!result.ok) {
-      toast.error(result.message || "Unable to create project.");
-      return;
-    }
-    toast.success("Project created.");
-    setCode("");
-    setName("");
-    setDescription("");
-    setTeamId("");
-    setOpen(false);
-    router.refresh();
-  }
 
   function renderCards(list: ProjectSummary[]) {
     if (list.length === 0) {
@@ -247,6 +190,13 @@ export function ProjectsClient({
                               Open Intelligence View
                             </Link>
                           </DropdownMenuItem>
+                          {canManageProjects && (
+                            <DropdownMenuItem asChild>
+                              <Link href={`/projects/${project.id}/edit`}>
+                                Edit Project &amp; Members
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           {project.team_id && (
                             <DropdownMenuItem asChild>
                               <Link href={`/team/${project.team_id}`}>
@@ -436,75 +386,12 @@ export function ProjectsClient({
               ))}
             </SelectField>
             {canManageProjects && (
-              <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4" />
-                    New Project
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>Create Project</DialogTitle>
-                    <DialogDescription>Assign a team, manager, priority, and target dates.</DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleCreate} className="space-y-3.5">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1"><Label>Code</Label><Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="DROX-01" required /></div>
-                      <div className="space-y-1 sm:col-span-2"><Label>Project Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
-                    </div>
-                    <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Deliverables and scope..." />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label>Assigned Team</Label>
-                        <SelectField value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-                          <option value="">Select team...</option>
-                          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Project Manager</Label>
-                        <SelectField value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-                          <option value="">Default to me</option>
-                          {teamMembers.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Priority</Label>
-                        <SelectField value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
-                          <option value="urgent">Urgent</option>
-                          <option value="high">High</option>
-                          <option value="medium">Medium</option>
-                          <option value="low">Low</option>
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Initial Status</Label>
-                        <SelectField value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
-                          {PROJECT_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1"><Label>Start Date</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></div>
-                      <div className="space-y-1"><Label>Expected Completion</Label><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
-                      <div className="space-y-1">
-                        <Label>Department</Label>
-                        <SelectField value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                          <option value="">None</option>
-                          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1"><Label>Color</Label><Input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 p-1" /></div>
-                    </div>
-                    <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                      <Button type="submit" disabled={submitting}>
-                        {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                        Create Project
-                      </Button>
-                    </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
+              <Button asChild variant="gradient">
+                <Link href="/projects/new">
+                  <Plus className="h-4 w-4" />
+                  Create Project
+                </Link>
+              </Button>
             )}
           </div>
         }

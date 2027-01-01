@@ -7,42 +7,16 @@ import { getSessionContext } from "@/lib/auth/session";
 import { canPerform } from "@/lib/auth/permissions";
 import { notifyUserWithEmail } from "@/lib/notify";
 import { recordAuditLog } from "@/lib/audit";
+import {
+  normalizeProjectMembers,
+  projectFormSchema,
+  type ProjectFormInput,
+} from "@/lib/validation/project";
 import type { ActionResult } from "@/app/actions/auth";
 import type { ProjectStatus, TaskPriority } from "@/types/database";
 
-const createProjectV2Schema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(2, "Code must be at least 2 characters.")
-    .max(20)
-    .regex(/^[A-Za-z0-9_-]+$/, "Use letters, numbers, dashes, or underscores."),
-  name: z.string().trim().min(2, "Project name is required.").max(120),
-  description: z.string().trim().max(2000).optional().or(z.literal("")),
-  color: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).default("#FF5800"),
-  status: z
-    .enum([
-      "not_started",
-      "planning",
-      "in_progress",
-      "active",
-      "on_hold",
-      "at_risk",
-      "completed",
-      "cancelled",
-      "archived",
-    ])
-    .default("planning"),
-  priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
-  teamId: z.string().uuid().optional().or(z.literal("")),
-  ownerId: z.string().uuid().optional().or(z.literal("")),
-  departmentId: z.string().uuid().optional().or(z.literal("")),
-  startDate: z.string().optional().or(z.literal("")),
-  dueDate: z.string().optional().or(z.literal("")),
-});
-
 export async function createProjectAction(
-  input: z.infer<typeof createProjectV2Schema>
+  input: ProjectFormInput
 ): Promise<ActionResult & { projectId?: string }> {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return { ok: false, message: "Supabase is not configured." };
@@ -52,7 +26,7 @@ export async function createProjectAction(
     return { ok: false, message: "Only Admins and Super Admins can create projects." };
   }
 
-  const parsed = createProjectV2Schema.safeParse(input);
+  const parsed = projectFormSchema.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
@@ -60,6 +34,13 @@ export async function createProjectAction(
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+
+  const effectiveOwnerId = parsed.data.ownerId || ctx.userId;
+  const normalizedMembers = normalizeProjectMembers({
+    members: parsed.data.members,
+    memberIds: parsed.data.memberIds,
+    ownerId: effectiveOwnerId,
+  });
 
   const { data: created, error } = await supabase
     .from("projects")
@@ -71,10 +52,13 @@ export async function createProjectAction(
       status: parsed.data.status,
       priority: parsed.data.priority,
       team_id: parsed.data.teamId || null,
-      owner_id: parsed.data.ownerId || ctx.userId,
+      owner_id: effectiveOwnerId,
       department_id: parsed.data.departmentId || null,
       start_date: parsed.data.startDate || null,
       due_date: parsed.data.dueDate || null,
+      actual_completed_at:
+        parsed.data.status === "completed" ? new Date().toISOString() : null,
+      completion_percent: parsed.data.status === "completed" ? 100 : 0,
     })
     .select("id")
     .single();
@@ -83,11 +67,34 @@ export async function createProjectAction(
     return { ok: false, message: error?.message || "Unable to create project." };
   }
 
+  if (normalizedMembers.length > 0) {
+    const { error: memberError } = await supabase.from("project_members").upsert(
+      normalizedMembers.map((m) => ({
+        project_id: created.id,
+        user_id: m.userId,
+        role: m.role,
+        added_by: ctx.userId,
+      })),
+      { onConflict: "project_id,user_id" }
+    );
+    if (memberError) {
+      return {
+        ok: false,
+        message: memberError.message || "Project created, but assigning members failed.",
+      };
+    }
+  }
+
   await supabase.from("project_activity_logs").insert({
     project_id: created.id,
     actor_id: ctx.userId,
     action: "project_created",
-    details: { name: parsed.data.name, status: parsed.data.status, priority: parsed.data.priority },
+    details: {
+      name: parsed.data.name,
+      status: parsed.data.status,
+      priority: parsed.data.priority,
+      member_count: normalizedMembers.length,
+    },
   });
 
   await recordAuditLog(supabase, {
@@ -95,12 +102,17 @@ export async function createProjectAction(
     entityType: "project",
     entityId: created.id,
     action: "project_created",
-    details: { code: parsed.data.code.toUpperCase(), name: parsed.data.name, status: parsed.data.status },
+    details: {
+      code: parsed.data.code.toUpperCase(),
+      name: parsed.data.name,
+      status: parsed.data.status,
+      member_count: normalizedMembers.length,
+    },
   });
 
-  if (parsed.data.ownerId && parsed.data.ownerId !== ctx.userId) {
+  if (effectiveOwnerId && effectiveOwnerId !== ctx.userId) {
     await notifyUserWithEmail(supabase, {
-      recipientId: parsed.data.ownerId,
+      recipientId: effectiveOwnerId,
       actorId: ctx.userId,
       type: "task_assigned",
       prefKey: "task_assigned",
@@ -124,10 +136,136 @@ export async function createProjectAction(
   }
 
   revalidatePath("/projects");
+  revalidatePath(`/projects/${created.id}`);
   revalidatePath("/dashboard");
   revalidatePath("/team");
   revalidatePath("/audit-logs");
   return { ok: true, projectId: created.id, message: "Project created." };
+}
+
+export async function updateProjectAction(
+  projectId: string,
+  input: ProjectFormInput
+): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase is not configured." };
+
+  const ctx = await getSessionContext();
+  if (!ctx || !canPerform(ctx.profile.role, "manage_projects")) {
+    return { ok: false, message: "Only Admins and Super Admins can edit projects." };
+  }
+
+  const parsed = projectFormSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Check project fields.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const effectiveOwnerId = parsed.data.ownerId || ctx.userId;
+  const normalizedMembers = normalizeProjectMembers({
+    members: parsed.data.members,
+    memberIds: parsed.data.memberIds,
+    ownerId: effectiveOwnerId,
+  });
+
+  const updatePayload: Record<string, unknown> = {
+    code: parsed.data.code.toUpperCase(),
+    name: parsed.data.name,
+    description: parsed.data.description || null,
+    color: parsed.data.color,
+    status: parsed.data.status,
+    priority: parsed.data.priority,
+    team_id: parsed.data.teamId || null,
+    owner_id: effectiveOwnerId,
+    department_id: parsed.data.departmentId || null,
+    start_date: parsed.data.startDate || null,
+    due_date: parsed.data.dueDate || null,
+    archived_at: parsed.data.status === "archived" ? new Date().toISOString() : null,
+  };
+
+  if (parsed.data.status === "completed") {
+    updatePayload.actual_completed_at = new Date().toISOString();
+    updatePayload.completion_percent = 100;
+  }
+
+  const { error } = await supabase
+    .from("projects")
+    .update(updatePayload)
+    .eq("id", projectId)
+    .is("deleted_at", null);
+
+  if (error) {
+    return { ok: false, message: error.message || "Unable to update project." };
+  }
+
+  const { data: existingMemberRows } = await supabase
+    .from("project_members")
+    .select("user_id")
+    .eq("project_id", projectId);
+
+  const nextMemberIds = new Set(normalizedMembers.map((m) => m.userId));
+  const removedUserIds = (existingMemberRows ?? [])
+    .map((r) => r.user_id)
+    .filter((uid) => !nextMemberIds.has(uid));
+
+  if (removedUserIds.length > 0) {
+    await supabase
+      .from("project_members")
+      .delete()
+      .eq("project_id", projectId)
+      .in("user_id", removedUserIds);
+  }
+
+  if (normalizedMembers.length > 0) {
+    const { error: memberError } = await supabase.from("project_members").upsert(
+      normalizedMembers.map((m) => ({
+        project_id: projectId,
+        user_id: m.userId,
+        role: m.role,
+        added_by: ctx.userId,
+      })),
+      { onConflict: "project_id,user_id" }
+    );
+    if (memberError) {
+      return { ok: false, message: memberError.message || "Failed to update project members." };
+    }
+  }
+
+  await supabase.from("project_activity_logs").insert({
+    project_id: projectId,
+    actor_id: ctx.userId,
+    action: "project_updated",
+    details: {
+      code: parsed.data.code.toUpperCase(),
+      name: parsed.data.name,
+      status: parsed.data.status,
+      member_count: normalizedMembers.length,
+    },
+  });
+
+  await recordAuditLog(supabase, {
+    actorId: ctx.userId,
+    entityType: "project",
+    entityId: projectId,
+    action: "project_updated",
+    details: {
+      code: parsed.data.code.toUpperCase(),
+      name: parsed.data.name,
+      status: parsed.data.status,
+      member_count: normalizedMembers.length,
+    },
+  });
+
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}/edit`);
+  revalidatePath("/dashboard");
+  revalidatePath("/team");
+  revalidatePath("/audit-logs");
+  return { ok: true, message: "Project updated." };
 }
 
 export async function updateProjectStatusAction(

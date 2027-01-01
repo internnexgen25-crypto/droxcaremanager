@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Edit3,
   ExternalLink,
   FileText,
   Flag,
@@ -800,6 +801,12 @@ export function ProjectDetailClient({
                       ))}
                     </SelectField>
                   </div>
+                  <Button asChild variant="outline" size="sm" className="h-9">
+                    <Link href={`/projects/${project.id}/edit`}>
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit Project
+                    </Link>
+                  </Button>
                 </>
               )}
 

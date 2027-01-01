@@ -57,6 +57,7 @@ export default async function ProjectDetailPage({
   const [
     teamRes,
     teamMembersRes,
+    projectMembersRes,
     tasksRes,
     progressRes,
     milestonesRes,
@@ -70,6 +71,7 @@ export default async function ProjectDetailPage({
     project.team_id
       ? supabase.from("team_members").select("user_id, role").eq("team_id", project.team_id)
       : Promise.resolve({ data: [] }),
+    supabase.from("project_members").select("user_id, role").eq("project_id", id),
     supabase
       .from("tasks")
       .select(
@@ -203,26 +205,33 @@ export default async function ProjectDetailPage({
     dailyProgressVelocity,
   });
 
-  const roster: ProjectRosterMember[] = ((teamMembersRes.data ?? []) as {
-    user_id: string;
-    role: string;
-  }[]).map((tm) => {
-    const prof = profileMap.get(tm.user_id);
-    const openTaskCount = tasksRaw.filter(
-      (t) =>
-        t.primary_assignee_id === tm.user_id &&
-        t.status !== "completed" &&
-        t.status !== "cancelled"
-    ).length;
-    return {
-      id: tm.user_id,
-      full_name: prof?.full_name ?? "Team Member",
-      email: prof?.email ?? "",
-      designation: prof?.designation ?? null,
-      teamRole: tm.role,
-      openTaskCount,
-    };
-  });
+  const combinedMemberRoles = new Map<string, string>();
+  for (const tm of (teamMembersRes.data ?? []) as { user_id: string; role: string }[]) {
+    combinedMemberRoles.set(tm.user_id, tm.role);
+  }
+  for (const pm of (projectMembersRes.data ?? []) as { user_id: string; role: string }[]) {
+    combinedMemberRoles.set(pm.user_id, pm.role);
+  }
+
+  const roster: ProjectRosterMember[] = Array.from(combinedMemberRoles.entries()).map(
+    ([userId, teamRole]) => {
+      const prof = profileMap.get(userId);
+      const openTaskCount = tasksRaw.filter(
+        (t) =>
+          t.primary_assignee_id === userId &&
+          t.status !== "completed" &&
+          t.status !== "cancelled"
+      ).length;
+      return {
+        id: userId,
+        full_name: prof?.full_name ?? "Team Member",
+        email: prof?.email ?? "",
+        designation: prof?.designation ?? null,
+        teamRole,
+        openTaskCount,
+      };
+    }
+  );
 
   const milestones = (milestonesRes.data ?? []) as ProjectMilestone[];
   const meetings = (meetingsRes.data ?? []) as ProjectMeetingRow[];
