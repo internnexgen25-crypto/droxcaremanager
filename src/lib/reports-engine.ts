@@ -816,7 +816,7 @@ export function computeBiReportData(params: {
       affectedLabel: "Task Registry",
       severity: overdueTasksAll.length >= 3 ? "critical" : "warning",
       recommendation: "Triage overdue deadlines or approve extension requests.",
-      href: "/deadlines",
+      href: "/calendar?view=deadlines",
     });
   }
 

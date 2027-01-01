@@ -26,11 +26,13 @@ export function DeadlinesClient({
   approachingTasks,
   extensionRequests,
   canApprove,
+  embedded = false,
 }: {
   overdueTasks: Pick<Task, "id" | "task_code" | "title" | "priority" | "status" | "deadline_at">[];
   approachingTasks: Pick<Task, "id" | "task_code" | "title" | "priority" | "status" | "deadline_at">[];
   extensionRequests: ExtensionRow[];
   canApprove: boolean;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -49,15 +51,17 @@ export function DeadlinesClient({
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Deadlines & Escalations"
-        description="Track overdue tasks, approaching 48-hour IST deadlines, and deadline extension approvals."
-        actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/tasks">Open All Tasks</Link>
-          </Button>
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Deadlines & Escalations"
+          description="Track overdue tasks, approaching 48-hour IST deadlines, and deadline extension approvals."
+          actions={
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/tasks">Open All Tasks</Link>
+            </Button>
+          }
+        />
+      )}
 
       <Tabs defaultValue="overdue" className="space-y-4">
         <TabsList>

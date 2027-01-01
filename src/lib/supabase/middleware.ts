@@ -50,6 +50,12 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = user ? "/workspace" : "/login";
+    return NextResponse.redirect(redirectUrl);
+  }
+
   const isPublic = PUBLIC_PATHS.some((p) =>
     p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`)
   );
@@ -80,7 +86,7 @@ export async function updateSession(request: NextRequest) {
 
     if (activeProfile?.is_active) {
       const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/dashboard";
+      redirectUrl.pathname = "/workspace";
       return NextResponse.redirect(redirectUrl);
     }
   }

@@ -1,40 +1,34 @@
 import {
-  LayoutDashboard,
-  CheckSquare,
-  ListTodo,
-  Send,
-  Kanban,
-  Calendar,
-  FolderKanban,
-  Users,
-  BellRing,
-  ClockAlert,
-  BookOpen,
-  MessageSquareText,
-  Bell,
   BarChart3,
-  ShieldCheck,
-  Settings,
-  TrendingUp,
-  Video,
+  Bell,
+  BellRing,
+  BookOpen,
+  Calendar,
+  CheckSquare,
+  FolderKanban,
+  Kanban,
+  LayoutGrid,
   MessageCircle,
-  UserCheck,
+  MessageSquareText,
   ScrollText,
+  Settings,
+  ShieldCheck,
+  TrendingUp,
+  UserCheck,
+  Users,
+  Video,
   type LucideIcon,
 } from "lucide-react";
-import type { NavItem } from "@/lib/navigation";
+import type { ModuleIconName } from "@/lib/navigation";
 
-const ICON_MAP: Record<NavItem["icon"], LucideIcon> = {
-  LayoutDashboard,
+const ICON_MAP: Record<ModuleIconName, LucideIcon> = {
+  LayoutGrid,
   CheckSquare,
-  ListTodo,
-  Send,
   Kanban,
   Calendar,
   FolderKanban,
   Users,
   BellRing,
-  ClockAlert,
   BookOpen,
   MessageSquareText,
   Bell,
@@ -52,7 +46,7 @@ export function ModuleIcon({
   name,
   className,
 }: {
-  name: NavItem["icon"];
+  name: ModuleIconName;
   className?: string;
 }) {
   const Icon = ICON_MAP[name];

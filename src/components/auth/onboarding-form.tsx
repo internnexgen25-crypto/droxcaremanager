@@ -73,7 +73,7 @@ export function OnboardingForm({ profile, departments }: OnboardingFormProps) {
     }
 
     setFormSuccess(result.message || "Profile saved.");
-    router.push("/dashboard");
+    router.push("/workspace");
     router.refresh();
   }
 
@@ -219,7 +219,7 @@ export function OnboardingForm({ profile, departments }: OnboardingFormProps) {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         <Link
-          href="/dashboard"
+          href="/workspace"
           className="text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           Skip for now

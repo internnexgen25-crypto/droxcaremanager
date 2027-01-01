@@ -103,7 +103,7 @@ export async function createFollowUpAction(
   }
 
   revalidatePath("/follow-ups");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/calendar");
   return { ok: true, message: "Follow-up scheduled." };
 }
@@ -146,7 +146,7 @@ export async function respondToFollowUpAction(
   await supabase.from("follow_ups").update(updatePayload).eq("id", followUpId);
 
   revalidatePath("/follow-ups");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Response recorded." };
 }
 
@@ -172,7 +172,7 @@ export async function updateFollowUpStatusAction(
   if (error) return { ok: false, message: error.message };
 
   revalidatePath("/follow-ups");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Follow-up updated." };
 }
 
@@ -338,7 +338,7 @@ export async function markNotificationReadAction(
   if (error) return { ok: false, message: error.message };
 
   revalidatePath("/notifications");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true };
 }
 
@@ -358,6 +358,6 @@ export async function markAllNotificationsReadAction(): Promise<ActionResult> {
   if (error) return { ok: false, message: error.message };
 
   revalidatePath("/notifications");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "All notifications marked as read." };
 }

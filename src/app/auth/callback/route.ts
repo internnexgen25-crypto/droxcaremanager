@@ -100,5 +100,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${origin}${sanitizeNextPath(nextParam, "/dashboard")}`);
+  return NextResponse.redirect(`${origin}${sanitizeNextPath(nextParam, "/workspace")}`);
 }

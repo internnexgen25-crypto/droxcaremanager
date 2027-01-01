@@ -205,7 +205,7 @@ SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>`}
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard">Go to dashboard</Link>
+              <Link href="/workspace">Go to workspace</Link>
             </Button>
           </div>
         </div>

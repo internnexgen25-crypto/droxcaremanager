@@ -53,7 +53,7 @@ export async function createSalesLeadAction(
   if (error) return { ok: false, message: error.message };
 
   revalidatePath("/sales");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Sales lead created." };
 }
 

@@ -19,14 +19,15 @@ import {
 import {
   AlertTriangle,
   Bell,
-  BellRing,
   Calendar as CalendarIcon,
+  CalendarClock,
   CalendarDays,
   CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  ClockAlert,
   Copy,
   ExternalLink,
   GanttChart,
@@ -59,6 +60,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/shared/page-header";
 import { ScheduleMeetingDialog } from "@/components/meetings/schedule-meeting-dialog";
+import { DeadlinesClient, type ExtensionRow } from "@/components/deadlines/deadlines-client";
 
 interface CalendarClientProps {
   tasks: Pick<
@@ -70,6 +72,17 @@ interface CalendarClientProps {
     Meeting,
     "id" | "title" | "provider" | "meeting_url" | "external_meeting_id" | "start_at" | "end_at" | "status"
   >[];
+  overdueTasks?: Pick<
+    Task,
+    "id" | "task_code" | "title" | "priority" | "status" | "deadline_at"
+  >[];
+  approachingTasks?: Pick<
+    Task,
+    "id" | "task_code" | "title" | "priority" | "status" | "deadline_at"
+  >[];
+  extensionRequests?: ExtensionRow[];
+  canApproveExtensions?: boolean;
+  initialTab?: "month" | "week" | "deadlines" | "timeline";
   teamMembers: Pick<Profile, "id" | "full_name" | "role">[];
   projects: Pick<Project, "id" | "code" | "name">[];
   currentUserId: string;
@@ -85,6 +98,11 @@ export function CalendarClient({
   tasks,
   followUps,
   meetings,
+  overdueTasks = [],
+  approachingTasks = [],
+  extensionRequests = [],
+  canApproveExtensions = false,
+  initialTab = "month",
   teamMembers,
   projects,
   currentUserId,
@@ -96,7 +114,13 @@ export function CalendarClient({
   const todayKey = toISTIsoDate(new Date());
   const [selectedDay, setSelectedDay] = React.useState<string>(todayKey);
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("all");
-  const [activeTab, setActiveTab] = React.useState<"month" | "week" | "timeline">("month");
+  const [activeTab, setActiveTab] = React.useState<"month" | "week" | "deadlines" | "timeline">(
+    initialTab
+  );
+
+  React.useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const [meetingModalOpen, setMeetingModalOpen] = React.useState(false);
   const [meetingModalDate, setMeetingModalDate] = React.useState(todayKey);
@@ -464,8 +488,8 @@ export function CalendarClient({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Calendar & Timeline"
-        description="Unified IST schedule combining task deadlines, meetings, follow-ups, and automated reminders."
+        title="Calendar & Deadlines"
+        description="Unified IST schedule combining task deadlines, overdue tracking, extension requests, meetings, and follow-ups."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
@@ -591,33 +615,45 @@ export function CalendarClient({
           </span>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab("deadlines")}
+          className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-[#FF5800]/50"
+        >
           <div>
             <p className="text-xs font-medium text-muted-foreground">
-              Follow-ups ({format(cursor, "MMM")})
+              Due Within 48h
             </p>
-            <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
-              {monthFollowUps.length}
+            <p className="mt-0.5 text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              {approachingTasks.length}
             </p>
-            <p className="text-[11px] text-muted-foreground">Scheduled check-ins</p>
+            <p className="text-[11px] text-muted-foreground">
+              {monthFollowUps.length} open follow-ups ({format(cursor, "MMM")})
+            </p>
           </div>
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
-            <BellRing className="h-4 w-4" />
+            <CalendarClock className="h-4 w-4" />
           </span>
-        </div>
+        </button>
 
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab("deadlines")}
+          className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-rose-500/50"
+        >
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Urgent Open Tasks</p>
+            <p className="text-xs font-medium text-muted-foreground">Overdue Deadlines</p>
             <p className="mt-0.5 text-xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-              {urgentOpenCount}
+              {overdueTasks.length}
             </p>
-            <p className="text-[11px] text-muted-foreground">High priority deliverables</p>
+            <p className="text-[11px] text-muted-foreground">
+              {urgentOpenCount} urgent open tasks
+            </p>
           </div>
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
             <AlertTriangle className="h-4 w-4" />
           </span>
-        </div>
+        </button>
       </div>
 
       <Tabs
@@ -626,7 +662,7 @@ export function CalendarClient({
         className="space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+          <TabsList className="flex-wrap">
             <TabsTrigger value="month" className="gap-1.5">
               <CalendarIcon className="h-3.5 w-3.5" />
               Month
@@ -634,6 +670,10 @@ export function CalendarClient({
             <TabsTrigger value="week" className="gap-1.5">
               <CalendarDays className="h-3.5 w-3.5" />
               Week
+            </TabsTrigger>
+            <TabsTrigger value="deadlines" className="gap-1.5">
+              <ClockAlert className="h-3.5 w-3.5" />
+              Deadlines &amp; Overdue ({overdueTasks.length + approachingTasks.length})
             </TabsTrigger>
             <TabsTrigger value="timeline" className="gap-1.5">
               <GanttChart className="h-3.5 w-3.5" />
@@ -966,6 +1006,17 @@ export function CalendarClient({
           </Card>
 
           {renderDayAgendaPanel()}
+        </TabsContent>
+
+        {/* DEADLINES & OVERDUE VIEW */}
+        <TabsContent value="deadlines">
+          <DeadlinesClient
+            embedded
+            overdueTasks={overdueTasks}
+            approachingTasks={approachingTasks}
+            extensionRequests={extensionRequests}
+            canApprove={canApproveExtensions}
+          />
         </TabsContent>
 
         {/* TIMELINE VIEW */}

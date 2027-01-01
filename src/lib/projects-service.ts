@@ -52,7 +52,7 @@ function escapeLikePattern(value: string): string {
 }
 
 function safeRevalidateProjectRoutes(projectId?: string) {
-  const paths = ["/projects", "/dashboard", "/team", "/reports", "/audit-logs"];
+  const paths = ["/projects", "/workspace", "/team", "/reports", "/audit-logs"];
   if (projectId) paths.push(`/projects/${projectId}`);
   for (const p of paths) {
     try {

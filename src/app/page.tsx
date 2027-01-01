@@ -11,7 +11,7 @@ export default async function HomePage() {
   if (configured) {
     const ctx = await getSessionContext();
     if (ctx) {
-      redirect("/dashboard");
+      redirect("/workspace");
     }
   }
 

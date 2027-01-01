@@ -99,7 +99,7 @@ export async function createTeamAction(
 
   revalidatePath("/team");
   revalidatePath("/projects");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   await recordAuditLog(supabase, {
     actorId: ctx.userId,
     entityType: "team",
@@ -143,7 +143,7 @@ export async function updateTeamAction(input: {
   revalidatePath("/team");
   revalidatePath(`/team/${input.id}`);
   revalidatePath("/projects");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   await recordAuditLog(supabase, {
     actorId: ctx.userId,
     entityType: "team",

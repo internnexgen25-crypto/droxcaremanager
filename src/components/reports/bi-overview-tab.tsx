@@ -145,7 +145,7 @@ export function BiOverviewTab({
           hint="Past original deadline"
           icon={<Clock className="h-5 w-5" />}
           tone="default"
-          href="/deadlines"
+          href="/calendar?view=deadlines"
         />
       </div>
 

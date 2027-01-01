@@ -80,7 +80,7 @@ export async function updateOnboardingProfileAction(
     };
   }
 
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/onboarding");
   return { ok: true, message: "Profile updated successfully." };
 }
@@ -157,7 +157,7 @@ export async function updateProfileSettingsAction(
 
   revalidatePath("/settings");
   revalidatePath("/my-workspace");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/team");
   revalidatePath("/users");
   revalidatePath("/tasks");
@@ -229,6 +229,6 @@ export async function updateCompanySettingsAction(
   }
 
   revalidatePath("/setup");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Workspace settings saved." };
 }

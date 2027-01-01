@@ -247,7 +247,7 @@ export async function createMeetingAction(
 
   revalidatePath("/meetings");
   revalidatePath("/calendar");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/audit-logs");
   return {
     ok: true,
@@ -275,7 +275,7 @@ export async function updateMeetingStatusAction(
 
   revalidatePath("/meetings");
   revalidatePath("/calendar");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Meeting updated." };
 }
 
@@ -352,7 +352,7 @@ export async function cancelMeetingAction(
 
   revalidatePath("/meetings");
   revalidatePath("/calendar");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/audit-logs");
   return { ok: true, message: "Meeting cancelled and moved to Cancelled History." };
 }
@@ -402,7 +402,7 @@ export async function deleteMeetingAction(meetingId: string): Promise<ActionResu
 
   revalidatePath("/meetings");
   revalidatePath("/calendar");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/audit-logs");
   return { ok: true, message: "Cancelled meeting deleted." };
 }

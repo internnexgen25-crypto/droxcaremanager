@@ -320,7 +320,7 @@ EMAIL_FROM=Droxcare Manager Portal <info.droxcare@gmail.com>`}
               <div className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-3 py-2 text-[10px] text-zinc-500">
                 <strong className="text-zinc-700">Direct portal link:</strong>
                 <div className="truncate font-mono text-[#FF5800]">
-                  http://localhost:3005/dashboard
+                  http://localhost:3005/workspace
                 </div>
               </div>
             </div>

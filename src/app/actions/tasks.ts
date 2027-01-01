@@ -166,11 +166,10 @@ export async function createTaskAction(
     });
   }
 
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/tasks");
   revalidatePath("/kanban");
   revalidatePath("/calendar");
-  revalidatePath("/deadlines");
   return { ok: true, taskId: created.id, message: `Created ${created.task_code}.` };
 }
 
@@ -313,12 +312,11 @@ export async function updateTaskAction(input: UpdateTaskInput): Promise<ActionRe
     });
   }
 
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/tasks");
   revalidatePath(`/tasks/${existing.id}`);
   revalidatePath("/kanban");
   revalidatePath("/calendar");
-  revalidatePath("/deadlines");
   revalidatePath("/reports");
   revalidatePath("/audit-logs");
 
@@ -372,10 +370,10 @@ export async function deleteTaskAction(taskId: string): Promise<ActionResult> {
     action: "task_deleted",
   });
 
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/tasks");
   revalidatePath("/kanban");
-  revalidatePath("/deadlines");
+  revalidatePath("/calendar");
   revalidatePath("/audit-logs");
   return { ok: true, message: "Task archived." };
 }
@@ -457,7 +455,7 @@ export async function requestDeadlineExtensionAction(
       prefKey: "extension_requested",
       title: `Extension requested: ${task.task_code}`,
       message: `${ctx.profile.full_name} requested a new deadline (${parsed.data.requestedDeadlineDate}).`,
-      actionUrl: "/deadlines",
+      actionUrl: "/calendar?view=deadlines",
       emailPayload: {
         subject: `Deadline Extension Request: ${task.task_code}`,
         eyebrow: "EXTENSION APPROVAL NEEDED",
@@ -469,12 +467,12 @@ export async function requestDeadlineExtensionAction(
           { label: "Reason", value: parsed.data.reason },
         ],
         ctaLabel: "Review Extension Request",
-        actionPath: "/deadlines",
+        actionPath: "/calendar?view=deadlines",
       },
     });
   }
 
-  revalidatePath("/deadlines");
+  revalidatePath("/calendar");
   revalidatePath(`/tasks/${task.id}`);
   return { ok: true, message: "Extension request submitted." };
 }
@@ -566,10 +564,9 @@ export async function reviewExtensionRequestAction(
     },
   });
 
-  revalidatePath("/deadlines");
-  revalidatePath(`/tasks/${reqRow.task_id}`);
   revalidatePath("/calendar");
-  revalidatePath("/dashboard");
+  revalidatePath(`/tasks/${reqRow.task_id}`);
+  revalidatePath("/workspace");
   revalidatePath("/audit-logs");
   return { ok: true, message: `Extension ${decision}.` };
 }
@@ -625,7 +622,7 @@ export async function createReminderAction(input: {
 
   if (error) return { ok: false, message: error.message };
 
-  revalidatePath("/deadlines");
+  revalidatePath("/calendar");
   revalidatePath(`/tasks/${task.id}`);
   return { ok: true, message: "Reminder scheduled." };
 }
@@ -755,7 +752,7 @@ export async function submitTaskDailyProgressAction(
     });
   }
 
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/tasks");
   revalidatePath(`/tasks/${task.id}`);
   if (task.project_id) revalidatePath(`/projects/${task.project_id}`);

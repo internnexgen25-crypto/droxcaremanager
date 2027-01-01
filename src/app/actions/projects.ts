@@ -97,7 +97,7 @@ export async function updateProjectStatusAction(
 
   revalidatePath("/projects");
   revalidatePath(`/projects/${projectId}`);
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   revalidatePath("/team");
   revalidatePath("/audit-logs");
   return { ok: true, message: "Project status updated." };
@@ -214,7 +214,7 @@ export async function submitDailyProgressAction(
 
   revalidatePath(`/projects/${parsed.data.projectId}`);
   revalidatePath("/projects");
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Daily progress recorded in project history." };
 }
 
@@ -282,6 +282,6 @@ export async function updateMilestoneStatusAction(
   });
 
   revalidatePath(`/projects/${projectId}`);
-  revalidatePath("/dashboard");
+  revalidatePath("/workspace");
   return { ok: true, message: "Milestone status updated." };
 }

@@ -259,8 +259,8 @@ export function TasksClient({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Task Management"
-        description="Assign deliverables, monitor employee accountability, track IST deadlines, and manage daily progress."
+        title="All Tasks"
+        description="Assign deliverables, filter by ownership (All, Assigned to Me, Assigned by Me), and track IST deadlines."
         actions={
           <Button onClick={() => setDialogOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />

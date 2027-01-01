@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Audit Logs" };
 export default async function AuditLogsPage() {
   const ctx = await requireAuthContext();
   if (!canPerform(ctx.profile.role, "view_audit_logs")) {
-    redirect("/dashboard?error=forbidden");
+    redirect("/workspace?error=forbidden");
   }
 
   const supabase = await createServerSupabaseClient();

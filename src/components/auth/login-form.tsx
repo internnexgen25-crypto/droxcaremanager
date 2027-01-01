@@ -96,7 +96,7 @@ export function LoginForm({
         return;
       }
 
-      router.replace(payload.redirectTo || "/dashboard");
+      router.replace(payload.redirectTo || "/workspace");
       router.refresh();
     } catch {
       setSubmitting(false);

@@ -214,10 +214,10 @@ export function SetupForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <Link
-          href="/dashboard"
+          href="/workspace"
           className="text-sm font-medium text-muted-foreground hover:text-foreground"
         >
-          Go to dashboard
+          Go to workspace
         </Link>
 
         <Button type="submit" disabled={submitting}>

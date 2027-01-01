@@ -10,7 +10,7 @@ const AUTH_ONLY_PATHS = ["/login", "/signup", "/forgot-password"];
  */
 export function sanitizeNextPath(
   next: string | null | undefined,
-  fallback = "/dashboard"
+  fallback = "/workspace"
 ): string {
   if (!next || typeof next !== "string") return fallback;
   const trimmed = next.trim();
@@ -35,7 +35,7 @@ export function getDefaultRouteForRole(role: UserRole): string {
     case "team_lead":
     case "member":
     default:
-      return "/dashboard";
+      return "/workspace";
   }
 }
 

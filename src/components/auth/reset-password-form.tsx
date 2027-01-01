@@ -56,7 +56,7 @@ export function ResetPasswordForm({
 
     setUpdated(true);
     setTimeout(() => {
-      router.replace("/dashboard");
+      router.replace("/workspace");
       router.refresh();
     }, 1200);
   }
@@ -65,10 +65,10 @@ export function ResetPasswordForm({
     return (
       <div className="space-y-4">
         <FormAlert variant="success" title="Password updated">
-          Your password has been changed successfully. Redirecting to your dashboard...
+          Your password has been changed successfully. Redirecting to your workspace...
         </FormAlert>
         <Button asChild className="w-full">
-          <Link href="/dashboard">Continue to dashboard</Link>
+          <Link href="/workspace">Continue to workspace</Link>
         </Button>
       </div>
     );

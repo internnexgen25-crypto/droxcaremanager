@@ -47,8 +47,8 @@ export async function sendTestEmailAction(recipientEmail: string): Promise<Actio
       { label: "Triggered By", value: `${ctx.profile.full_name} (${ctx.email})` },
       { label: "Timezone", value: "Asia/Kolkata (IST)" },
     ],
-    ctaLabel: "Open Dashboard",
-    actionPath: "/dashboard",
+    ctaLabel: "Open Workspace",
+    actionPath: "/workspace",
   });
 
   if (!result.sent) {

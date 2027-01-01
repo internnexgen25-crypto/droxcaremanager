@@ -67,11 +67,11 @@ export async function requireAuthContext(options?: {
   }
 
   if (options?.minRole && !hasMinRole(ctx.profile.role, options.minRole)) {
-    redirect("/dashboard?error=forbidden");
+    redirect("/workspace?error=forbidden");
   }
 
   if (options?.permission && !canPerform(ctx.profile.role, options.permission)) {
-    redirect("/dashboard?error=forbidden");
+    redirect("/workspace?error=forbidden");
   }
 
   return ctx;
