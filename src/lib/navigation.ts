@@ -188,7 +188,7 @@ export const APP_MODULES: NavItem[] = [
   },
   {
     id: "team",
-    label: "Team",
+    label: "Teams & Employees",
     href: "/team",
     icon: "Users",
     group: "collaboration",
@@ -253,7 +253,7 @@ export const APP_MODULES: NavItem[] = [
   },
   {
     id: "users",
-    label: "User Management",
+    label: "Employees & IDs",
     href: "/users",
     icon: "ShieldCheck",
     group: "administration",

@@ -9,7 +9,9 @@ import {
   FolderKanban,
   Loader2,
   Lock,
+  MessageCircle,
   Plus,
+  Search,
   Sparkles,
   UserPlus,
   Users,
@@ -64,10 +66,12 @@ export function TeamClient({
   teams,
   directory,
   isSuperAdmin,
+  canManageUsers = false,
 }: {
   teams: TeamCardData[];
   directory: DirectoryMember[];
   isSuperAdmin: boolean;
+  canManageUsers?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -77,9 +81,27 @@ export function TeamClient({
   const [color, setColor] = React.useState("#2563EB");
   const [leaderId, setLeaderId] = React.useState("");
   const [memberIds, setMemberIds] = React.useState<string[]>([]);
+  const [dirSearch, setDirSearch] = React.useState("");
+  const [dirRole, setDirRole] = React.useState<"all" | "member" | "admin" | "super_admin">("all");
 
   const [manageTeam, setManageTeam] = React.useState<TeamCardData | null>(null);
   const [addMemberId, setAddMemberId] = React.useState("");
+
+  const filteredDirectory = React.useMemo(() => {
+    const q = dirSearch.trim().toLowerCase();
+    return directory.filter((m) => {
+      if (dirRole === "member" && m.role !== "member" && m.role !== "team_lead") return false;
+      if (dirRole === "admin" && m.role !== "admin" && m.role !== "manager") return false;
+      if (dirRole === "super_admin" && m.role !== "super_admin") return false;
+      if (!q) return true;
+      return (
+        m.full_name.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        (m.designation?.toLowerCase().includes(q) ?? false) ||
+        (m.departmentName?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [directory, dirSearch, dirRole]);
 
   async function handleCreateTeam(e: React.FormEvent) {
     e.preventDefault();
@@ -419,45 +441,109 @@ export function TeamClient({
           )}
         </TabsContent>
 
-        <TabsContent value="directory">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {directory.map((member) => {
-              const cap = Number(member.weekly_capacity_hours || 40);
-              const utilization = Math.min(Math.round((member.estHours / cap) * 100), 100);
-              const roleMeta = ROLE_META[member.role];
-              return (
-                <Card key={member.id} className="transition-all hover:-translate-y-0.5 hover:border-blue-500/40">
-                  <CardContent className="space-y-4 p-5">
-                    <div className="flex items-start gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback>{getInitials(member.full_name)}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-semibold">{member.full_name}</p>
-                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", roleMeta.badgeClass)}>
-                            {roleMeta.label}
-                          </span>
-                        </div>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {member.designation || roleMeta.label}
-                          {member.departmentName ? ` · ${member.departmentName}` : ""}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">{member.email}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-1.5 border-t border-border/70 pt-3">
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>{member.openTasks} open tasks · {member.estHours}h est.</span>
-                        <span className="font-semibold tabular-nums text-foreground">{utilization}%</span>
-                      </div>
-                      <Progress value={utilization} />
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+        <TabsContent value="directory" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={dirSearch}
+                  onChange={(e) => setDirSearch(e.target.value)}
+                  placeholder="Search employees..."
+                  className="h-9 pl-8 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "member", label: "Employees" },
+                    { id: "admin", label: "Admins" },
+                    { id: "super_admin", label: "Super Admins" },
+                  ] as const
+                ).map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setDirRole(r.id)}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+                      dirRole === r.id
+                        ? "bg-foreground text-background"
+                        : "bg-muted text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {canManageUsers && (
+              <Button asChild size="sm" variant="gradient">
+                <Link href="/users">
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Create / Manage Employee IDs
+                </Link>
+              </Button>
+            )}
           </div>
+
+          {filteredDirectory.length === 0 ? (
+            <EmptyState
+              icon={<Users className="h-5 w-5" />}
+              title="No employees found"
+              description="Try another search filter or add employees from Employee & User Management."
+            />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filteredDirectory.map((member) => {
+                const cap = Number(member.weekly_capacity_hours || 40);
+                const utilization = Math.min(Math.round((member.estHours / cap) * 100), 100);
+                const roleMeta = ROLE_META[member.role];
+                return (
+                  <Card key={member.id} className="transition-all hover:-translate-y-0.5 hover:border-blue-500/40">
+                    <CardContent className="space-y-4 p-5">
+                      <div className="flex items-start gap-3">
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback className="bg-gradient-to-br from-[#2563EB]/15 to-[#FF5800]/15 font-bold">
+                            {getInitials(member.full_name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-sm font-semibold">{member.full_name}</p>
+                            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", roleMeta.badgeClass)}>
+                              {roleMeta.label}
+                            </span>
+                          </div>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {member.designation || roleMeta.label}
+                            {member.departmentName ? ` · ${member.departmentName}` : ""}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">{member.email}</p>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5 border-t border-border/70 pt-3">
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>{member.openTasks} open tasks · {member.estHours}h est.</span>
+                          <span className="font-semibold tabular-nums text-foreground">{utilization}%</span>
+                        </div>
+                        <Progress value={utilization} />
+                      </div>
+                      <div className="flex justify-end">
+                        <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                          <Link href="/chat">
+                            <MessageCircle className="h-3.5 w-3.5 text-[#2563EB]" />
+                            Message
+                          </Link>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 

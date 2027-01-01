@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Profile, UserRole } from "@/types/database";
@@ -14,7 +15,7 @@ export interface AuthenticatedContext {
  * Retrieves the currently authenticated user and active profile on the server.
  * Returns null if unauthenticated, unconfigured, or profile is missing/inactive.
  */
-export async function getSessionContext(): Promise<AuthenticatedContext | null> {
+export const getSessionContext = cache(async (): Promise<AuthenticatedContext | null> => {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return null;
 
@@ -41,7 +42,7 @@ export async function getSessionContext(): Promise<AuthenticatedContext | null> 
     email: user.email || profile.email,
     profile: profile as Profile,
   };
-}
+});
 
 /**
  * Ensures the request has an authenticated, active user profile.

@@ -316,6 +316,8 @@ export function ChatClient({
   activeIdRef.current = activeId;
   const settingsRef = React.useRef(settings);
   settingsRef.current = settings;
+  const lastTypingAtRef = React.useRef<number>(0);
+  const readSyncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const memberMap = React.useMemo(() => {
     const map = new Map<string, ChatProfileLite>();
@@ -365,6 +367,40 @@ export function ChatClient({
     for (const p of polls) map.set(p.message_id, p);
     return map;
   }, [polls]);
+
+  const reactionsByMsg = React.useMemo(() => {
+    const map = new Map<string, ChatMessageReaction[]>();
+    for (const r of reactions) {
+      const list = map.get(r.message_id) ?? [];
+      list.push(r);
+      map.set(r.message_id, list);
+    }
+    return map;
+  }, [reactions]);
+
+  const receiptsByMsg = React.useMemo(() => {
+    const map = new Map<string, ChatMessageReceipt[]>();
+    for (const r of receipts) {
+      const list = map.get(r.message_id) ?? [];
+      list.push(r);
+      map.set(r.message_id, list);
+    }
+    return map;
+  }, [receipts]);
+
+  const projectMap = React.useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+
+  const activeMsgById = React.useMemo(() => {
+    const map = new Map<string, ChatMessage>();
+    for (const m of activeMessages) map.set(m.id, m);
+    return map;
+  }, [activeMessages]);
+
+  const pinnedMsgIdSet = React.useMemo(
+    () => new Set(pins.filter((p) => p.conversation_id === activeId).map((p) => p.message_id)),
+    [pins, activeId]
+  );
 
   const activeMediaForLightbox = React.useMemo(
     () =>
@@ -575,7 +611,6 @@ export function ChatClient({
 
     const onOnline = () => {
       setRealtimeStatus("connected");
-      router.refresh();
       if (activeIdRef.current) {
         void markConversationStatusAction(activeIdRef.current, "read");
       }
@@ -625,46 +660,108 @@ export function ChatClient({
           return { ...prev, [data.conversationId]: convEntry };
         });
       })
+      .on("broadcast", { event: "instant_msg" }, ({ payload }) => {
+        const data = payload as { clientMsgId?: string; message?: ChatMessage };
+        const incoming = data?.message;
+        if (!incoming || incoming.sender_id === currentUserId) return;
+
+        setMessages((prev) => {
+          if (
+            prev.some(
+              (m) =>
+                m.id === incoming.id ||
+                (data.clientMsgId &&
+                  (m.id === data.clientMsgId ||
+                    (m.metadata as { client_msg_id?: string } | undefined)?.client_msg_id ===
+                      data.clientMsgId))
+            )
+          ) {
+            return prev;
+          }
+          return [...prev, incoming];
+        });
+
+        const isViewingNow =
+          activeIdRef.current === incoming.conversation_id &&
+          document.visibilityState === "visible";
+
+        setConversations((prev) =>
+          prev
+            .map((c) => {
+              if (c.id !== incoming.conversation_id) return c;
+              const incUnread = !isViewingNow ? c.unreadCount + 1 : c.unreadCount;
+              return {
+                ...c,
+                last_message_at: incoming.created_at,
+                lastMessage: incoming.body,
+                lastMessageSenderId: incoming.sender_id,
+                unreadCount: incUnread,
+              };
+            })
+            .sort(
+              (a, b) =>
+                new Date(b.last_message_at).getTime() -
+                new Date(a.last_message_at).getTime()
+            )
+        );
+      })
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "chat_messages" },
         (payload) => {
           if (payload.eventType === "INSERT") {
             const incoming = payload.new as ChatMessage;
-            setMessages((prev) =>
-              prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
-            );
+            const clientMsgId = (
+              incoming.metadata as { client_msg_id?: string } | undefined
+            )?.client_msg_id;
+            let alreadyHadBroadcast = false;
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === incoming.id)) {
+                alreadyHadBroadcast = true;
+                return prev;
+              }
+              if (clientMsgId && prev.some((m) => m.id === clientMsgId)) {
+                alreadyHadBroadcast = true;
+                return prev.map((m) => (m.id === clientMsgId ? incoming : m));
+              }
+              return [...prev, incoming];
+            });
             const isViewingNow =
               activeIdRef.current === incoming.conversation_id &&
               document.visibilityState === "visible";
 
-            setConversations((prev) =>
-              prev
-                .map((c) => {
-                  if (c.id !== incoming.conversation_id) return c;
-                  const incUnread =
-                    incoming.sender_id !== currentUserId && !isViewingNow
-                      ? c.unreadCount + 1
-                      : c.unreadCount;
-                  return {
-                    ...c,
-                    last_message_at: incoming.created_at,
-                    lastMessage: incoming.body,
-                    lastMessageSenderId: incoming.sender_id,
-                    unreadCount: incUnread,
-                    myMembership: c.myMembership ? { ...c.myMembership, deleted_at: null } : c.myMembership,
-                  };
-                })
-                .sort(
-                  (a, b) =>
-                    new Date(b.last_message_at).getTime() -
-                    new Date(a.last_message_at).getTime()
-                )
-            );
+            if (!alreadyHadBroadcast) {
+              setConversations((prev) =>
+                prev
+                  .map((c) => {
+                    if (c.id !== incoming.conversation_id) return c;
+                    const incUnread =
+                      incoming.sender_id !== currentUserId && !isViewingNow
+                        ? c.unreadCount + 1
+                        : c.unreadCount;
+                    return {
+                      ...c,
+                      last_message_at: incoming.created_at,
+                      lastMessage: incoming.body,
+                      lastMessageSenderId: incoming.sender_id,
+                      unreadCount: incUnread,
+                      myMembership: c.myMembership ? { ...c.myMembership, deleted_at: null } : c.myMembership,
+                    };
+                  })
+                  .sort(
+                    (a, b) =>
+                      new Date(b.last_message_at).getTime() -
+                      new Date(a.last_message_at).getTime()
+                  )
+              );
+            }
 
             if (incoming.sender_id !== currentUserId) {
               if (isViewingNow) {
-                void markConversationStatusAction(incoming.conversation_id, "read");
+                if (readSyncTimerRef.current) clearTimeout(readSyncTimerRef.current);
+                readSyncTimerRef.current = setTimeout(() => {
+                  void markConversationStatusAction(incoming.conversation_id, "read");
+                }, 350);
               } else {
                 void markConversationStatusAction(incoming.conversation_id, "delivered");
                 if (settingsRef.current.sound_enabled) playMessageSound();
@@ -831,12 +928,19 @@ export function ChatClient({
 
   React.useEffect(() => {
     if (!showJumpLatest) {
-      endRef.current?.scrollIntoView({ behavior: "smooth" });
+      endRef.current?.scrollIntoView({ behavior: "auto" });
     }
   }, [activeId, activeMessages.length, showJumpLatest]);
 
   function broadcastActivity(kind: LiveActivityKind | "idle") {
     if (!activeId || !realtimeChannelRef.current) return;
+    if (kind === "typing") {
+      const now = Date.now();
+      if (now - lastTypingAtRef.current < 1200) return;
+      lastTypingAtRef.current = now;
+    } else if (kind === "idle") {
+      lastTypingAtRef.current = 0;
+    }
     void realtimeChannelRef.current.send({
       type: "broadcast",
       event: "typing_state",
@@ -899,7 +1003,7 @@ export function ChatClient({
 
   async function handleSendComposer(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!activeId || sending) return;
+    if (!activeId) return;
 
     if (editingMsg) {
       const res = await editChatMessageAction(editingMsg.id, draft);
@@ -925,6 +1029,7 @@ export function ChatClient({
     const text = draft.trim();
     if (!text && readyAttachments.length === 0 && !linkedTask && !linkedProject) return;
 
+    const targetConvId = activeId;
     const msgEffect = selectedEffect === "none" ? null : selectedEffect;
     const msgType =
       msgEffect === "announcement"
@@ -938,9 +1043,10 @@ export function ChatClient({
               : "text";
 
     const tempId = `temp-${crypto.randomUUID()}`;
+    const nowIso = new Date().toISOString();
     const optimisticMsg: ChatMessage = {
       id: tempId,
-      conversation_id: activeId,
+      conversation_id: targetConvId,
       sender_id: currentUserId,
       body:
         text ||
@@ -954,12 +1060,39 @@ export function ChatClient({
       linked_task_id: linkedTask?.id ?? null,
       linked_project_id: linkedProject?.id ?? null,
       mentions,
-      created_at: new Date().toISOString(),
+      metadata: { client_msg_id: tempId },
+      created_at: nowIso,
     };
 
+    // Zero-latency local render + instant WebSocket broadcast to peers
     setMessages((prev) => [...prev, optimisticMsg]);
+    setConversations((prev) =>
+      prev
+        .map((c) =>
+          c.id === targetConvId
+            ? {
+                ...c,
+                last_message_at: nowIso,
+                lastMessage: optimisticMsg.body,
+                lastMessageSenderId: currentUserId,
+              }
+            : c
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()
+        )
+    );
+    if (realtimeChannelRef.current && readyAttachments.length === 0) {
+      void realtimeChannelRef.current.send({
+        type: "broadcast",
+        event: "instant_msg",
+        payload: { clientMsgId: tempId, message: optimisticMsg },
+      });
+    }
+
     setDraft("");
-    draftsRef.current[activeId] = "";
+    draftsRef.current[targetConvId] = "";
     const replySnapshot = replyTo;
     const taskSnapshot = linkedTask;
     const projSnapshot = linkedProject;
@@ -973,9 +1106,8 @@ export function ChatClient({
     setUploadQueue([]);
     broadcastActivity("idle");
 
-    setSending(true);
     const res = await sendChatMessageAction({
-      conversationId: activeId,
+      conversationId: targetConvId,
       body: text,
       messageType: msgType,
       effect: msgEffect,
@@ -983,6 +1115,7 @@ export function ChatClient({
       linkedTaskId: taskSnapshot?.id ?? null,
       linkedProjectId: projSnapshot?.id ?? null,
       mentions: mentionSnapshot,
+      metadata: { client_msg_id: tempId },
       attachments: attSnapshot.map((a) => ({
         storagePath: a.storagePath!,
         fileName: a.file.name,
@@ -992,7 +1125,6 @@ export function ChatClient({
         durationSeconds: a.durationSeconds ?? null,
       })),
     });
-    setSending(false);
 
     if (!res.ok || !res.messageRecord) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -1003,10 +1135,13 @@ export function ChatClient({
 
     const savedMsg = res.messageRecord;
     setMessages((prev) => {
-      const withoutTemp = prev.filter((m) => m.id !== tempId);
-      return withoutTemp.some((m) => m.id === savedMsg.id)
-        ? withoutTemp
-        : [...withoutTemp, savedMsg];
+      if (prev.some((m) => m.id === savedMsg.id)) {
+        return prev.filter((m) => m.id !== tempId);
+      }
+      if (prev.some((m) => m.id === tempId)) {
+        return prev.map((m) => (m.id === tempId ? savedMsg : m));
+      }
+      return [...prev, savedMsg];
     });
 
     if (res.attachmentRecords?.length) {
@@ -1125,7 +1260,7 @@ export function ChatClient({
 
   function getTicksState(msg: ChatMessage): "sending" | "sent" | "delivered" | "read" {
     if (msg.id.startsWith("temp-")) return "sending";
-    const msgReceipts = receipts.filter((r) => r.message_id === msg.id);
+    const msgReceipts = receiptsByMsg.get(msg.id) ?? [];
     if (msgReceipts.some((r) => Boolean(r.read_at))) return "read";
     if (msgReceipts.some((r) => Boolean(r.delivered_at))) return "delivered";
     return "sent";
@@ -1838,13 +1973,13 @@ export function ChatClient({
                       <React.Fragment key={msg.id}>
                         {showDateSep && (
                           <div className="flex justify-center py-2">
-                            <span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[10px] font-semibold text-muted-foreground shadow-sm backdrop-blur-sm">
+                            <span className="rounded-full border border-border/50 bg-card/95 px-3 py-1 text-[10px] font-semibold text-muted-foreground shadow-sm">
                               {getDateBadgeLabel(msg.created_at)}
                             </span>
                           </div>
                         )}
                         <div className="flex justify-center py-1">
-                          <span className="rounded-lg bg-card/85 px-3 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur-sm">
+                          <span className="rounded-lg bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow-sm">
                             {msg.body}
                           </span>
                         </div>
@@ -1856,9 +1991,9 @@ export function ChatClient({
                   const sender = memberMap.get(msg.sender_id);
                   const msgAtts = attachmentsByMsg.get(msg.id) ?? [];
                   const replySrc = msg.reply_to_id
-                    ? activeMessages.find((m) => m.id === msg.reply_to_id)
+                    ? activeMsgById.get(msg.reply_to_id)
                     : null;
-                  const msgReacts = reactions.filter((r) => r.message_id === msg.id);
+                  const msgReacts = reactionsByMsg.get(msg.id) ?? [];
                   const reactGroups = Array.from(
                     msgReacts.reduce((map, r) => {
                       const g = map.get(r.emoji) ?? { count: 0, mine: false, users: [] as string[] };
@@ -1872,14 +2007,14 @@ export function ChatClient({
                   );
                   const pollObj = msg.message_type === "poll" ? pollByMsgId.get(msg.id) : null;
                   const linkedProjObj = msg.linked_project_id
-                    ? projects.find((p) => p.id === msg.linked_project_id)
+                    ? projectMap.get(msg.linked_project_id)
                     : null;
                   const linkedTaskObj = msg.linked_task_id
-                    ? tasks.find((t) => t.id === msg.linked_task_id)
+                    ? taskMap.get(msg.linked_task_id)
                     : null;
                   const tickState = mine ? getTicksState(msg) : null;
                   const isSaved = savedIds.has(msg.id);
-                  const isPinned = activePinned.some((p) => p.message_id === msg.id);
+                  const isPinned = pinnedMsgIdSet.has(msg.id);
                   const canEdit =
                     mine &&
                     !msg.deleted_for_everyone_at &&
@@ -2029,7 +2164,7 @@ export function ChatClient({
                     <React.Fragment key={msg.id}>
                       {showDateSep && (
                         <div className="flex justify-center py-2">
-                          <span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[10px] font-semibold text-muted-foreground shadow-sm backdrop-blur-sm">
+                          <span className="rounded-full border border-border/50 bg-card/95 px-3 py-1 text-[10px] font-semibold text-muted-foreground shadow-sm">
                             {getDateBadgeLabel(msg.created_at)}
                           </span>
                         </div>
@@ -2065,7 +2200,7 @@ export function ChatClient({
                           >
                             <DoubleTapHeartOverlay visible={heartBurstMsgId === msg.id} />
                             <AnimatedEmojiMessage emojis={emojiOnly} />
-                            <div className="flex items-center gap-1 rounded-full bg-card/85 px-2 py-0.5 text-[10px] text-muted-foreground shadow-sm backdrop-blur-sm">
+                            <div className="flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-[10px] text-muted-foreground shadow-sm">
                               <span className="tabular-nums">{formatIST(msg.created_at, "hh:mm a")}</span>
                               {mine && tickState === "sending" && <Clock className="h-3 w-3" />}
                               {mine && tickState === "sent" && <Check className="h-3 w-3" />}
@@ -2086,7 +2221,7 @@ export function ChatClient({
                                 "relative max-w-[82%] sm:max-w-[72%] rounded-2xl px-3.5 py-2.5 shadow-sm transition-shadow hover:shadow-md",
                                 mine
                                   ? "rounded-br-sm bg-gradient-to-br from-[#2563EB] via-[#4F46E5] to-[#6D28D9] text-white"
-                                  : "rounded-bl-sm border border-border/70 bg-white/95 text-[#121214] backdrop-blur-sm dark:bg-[#141B2D]/95 dark:text-slate-100",
+                                  : "rounded-bl-sm border border-border/70 bg-white/95 text-[#121214] dark:bg-[#141B2D] dark:text-slate-100",
                                 msg.deleted_for_everyone_at && "italic opacity-75"
                               )}
                             >
@@ -2530,7 +2665,7 @@ export function ChatClient({
             ) : (
               <form
                 onSubmit={handleSendComposer}
-                className="flex items-end gap-1.5 border-t border-border/80 bg-card/95 p-3 backdrop-blur-md"
+                className="flex items-end gap-1.5 border-t border-border/80 bg-card p-3"
               >
                 {recordingVoice ? (
                   <VoiceMessageRecorder

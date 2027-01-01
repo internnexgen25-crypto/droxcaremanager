@@ -87,12 +87,10 @@ export function Sidebar({
           className
         )}
       >
-        {/* Ambient luminous accent orbs */}
-        <motion.div
+        {/* Static lightweight ambient luminous accent */}
+        <div
           aria-hidden="true"
-          animate={{ opacity: [0.16, 0.30, 0.16], scale: [1, 1.08, 1] }}
-          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full blur-3xl"
+          className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full opacity-20 blur-2xl"
           style={{ background: preset.gradient }}
         />
         <div

@@ -4,7 +4,6 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { loginSchema } from "@/lib/validation/auth";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { FormAlert } from "@/components/auth/form-alert";
@@ -35,8 +34,6 @@ export function LoginForm({
   const [formError, setFormError] = React.useState<string | null>(initialError ?? null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
 
-  const authReady = supabaseConfigured && firebaseConfigured;
-
   async function handleSignOutDisabled() {
     const supabase = createClient();
     setSigningOut(true);
@@ -53,21 +50,21 @@ export function LoginForm({
     setFormError(null);
     setFieldErrors({});
 
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      setFieldErrors(parsed.error.flatten().fieldErrors);
+    const trimmedId = email.trim();
+    const errs: Record<string, string[]> = {};
+    if (trimmedId.length < 2) {
+      errs.email = ["Enter your work email or Firebase ID."];
+    }
+    if (!password) {
+      errs.password = ["Enter your password."];
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
 
     if (!supabaseConfigured) {
       setFormError("Supabase is not configured. Complete setup before signing in.");
-      return;
-    }
-
-    if (!firebaseConfigured) {
-      setFormError(
-        "Firebase Firestore credentials (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY) are not configured yet."
-      );
       return;
     }
 
@@ -77,8 +74,8 @@ export function LoginForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: parsed.data.email,
-          password: parsed.data.password,
+          email: trimmedId,
+          password,
           next: nextPath,
         }),
       });
@@ -92,7 +89,7 @@ export function LoginForm({
 
       if (!response.ok || !payload.ok) {
         setSubmitting(false);
-        setFormError(payload.message || "Invalid email or password.");
+        setFormError(payload.message || "Invalid credentials.");
         if (payload.fieldErrors) {
           setFieldErrors(payload.fieldErrors);
         }
@@ -112,16 +109,6 @@ export function LoginForm({
       {initialMessage && <FormAlert variant="success">{initialMessage}</FormAlert>}
       {formError && <FormAlert variant="error">{formError}</FormAlert>}
 
-      {!firebaseConfigured && supabaseConfigured && (
-        <FormAlert variant="warning" title="Firestore credentials needed">
-          Add <code className="font-mono">FIREBASE_PROJECT_ID</code>,{" "}
-          <code className="font-mono">FIREBASE_CLIENT_EMAIL</code>, and{" "}
-          <code className="font-mono">FIREBASE_PRIVATE_KEY</code> in{" "}
-          <code className="font-mono">.env.local</code> (and Vercel) to enable HR
-          Firestore login.
-        </FormAlert>
-      )}
-
       {accountDisabled && (
         <Button
           type="button"
@@ -140,16 +127,16 @@ export function LoginForm({
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor="login-email">Work email</Label>
+        <Label htmlFor="login-email">Work email or Firebase ID</Label>
         <Input
           id="login-email"
           name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@company.com"
+          type="text"
+          autoComplete="username"
+          placeholder="you@company.com or Firebase ID"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          disabled={!authReady || submitting}
+          disabled={!supabaseConfigured || submitting}
           aria-invalid={Boolean(fieldErrors.email)}
         />
         {fieldErrors.email && (
@@ -170,7 +157,7 @@ export function LoginForm({
             placeholder="Enter your password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            disabled={!authReady || submitting}
+            disabled={!supabaseConfigured || submitting}
             aria-invalid={Boolean(fieldErrors.password)}
             className="pr-10"
           />
@@ -197,11 +184,17 @@ export function LoginForm({
       <Button
         type="submit"
         className="w-full"
-        disabled={!authReady || submitting}
+        disabled={!supabaseConfigured || submitting}
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
         {submitting ? "Signing in..." : "Sign in"}
       </Button>
+
+      <p className="text-center text-[11px] text-muted-foreground">
+        {firebaseConfigured
+          ? "Connected to HR Firebase Firestore & Portal Database."
+          : "Sign in with your portal credentials created by an Admin."}
+      </p>
     </form>
   );
 }

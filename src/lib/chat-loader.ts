@@ -72,12 +72,12 @@ export async function loadMChatServerState(ctx: AuthenticatedContext) {
         .from("chat_messages")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(450),
+        .limit(140),
       supabase
         .from("chat_attachments")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(300),
+        .limit(60),
       supabase.from("chat_message_reactions").select("*").limit(1000),
       supabase.from("chat_message_receipts").select("*").limit(1500),
       supabase.from("chat_pinned_messages").select("*").order("created_at", { ascending: false }),

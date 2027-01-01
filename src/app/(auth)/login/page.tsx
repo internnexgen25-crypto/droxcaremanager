@@ -58,7 +58,7 @@ export default async function LoginPage({
   return (
     <AuthShell
       title="Sign in to your workspace"
-      description="Enter your Droxcare HR credentials to access Droxcare Manager Portal."
+      description="Sign in with your Firebase HR ID or Admin-created Droxcare Portal account."
       supabaseConfigured={configured}
     >
       <LoginForm

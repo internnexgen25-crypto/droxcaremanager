@@ -21,9 +21,9 @@ export function PageTransition({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, ease: EASE_STANDARD }}
+      transition={{ duration: 0.14, ease: EASE_STANDARD }}
       className={cn("w-full", className)}
     >
       {children}
@@ -34,7 +34,7 @@ export function PageTransition({
 export function StaggerContainer({
   children,
   className,
-  staggerDelay = 0.05,
+  staggerDelay = 0.025,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -69,12 +69,11 @@ export function StaggerItem({
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 12, scale: 0.985 },
+        hidden: { opacity: 0, y: 6 },
         visible: {
           opacity: 1,
           y: 0,
-          scale: 1,
-          transition: { duration: 0.34, ease: EASE_STANDARD },
+          transition: { duration: 0.18, ease: EASE_STANDARD },
         },
       }}
       className={className}

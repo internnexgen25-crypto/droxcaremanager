@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireAuthContext } from "@/lib/auth/session";
+import { canPerform } from "@/lib/auth/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSuperAdminRole } from "@/lib/utils";
 import type { Department, Profile, Team } from "@/types/database";
@@ -98,6 +99,7 @@ export default async function TeamPage() {
         teams={teams}
         directory={directory}
         isSuperAdmin={isSuperAdminRole(ctx.profile.role)}
+        canManageUsers={canPerform(ctx.profile.role, "manage_users")}
       />
     </PageTransition>
   );

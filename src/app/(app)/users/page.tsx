@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { requireAuthContext } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isFirebaseConfigured } from "@/lib/env";
 import type { Department, Profile } from "@/types/database";
 import { PageTransition } from "@/components/motion/motion-primitives";
 import { UsersClient } from "@/components/users/users-client";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "User Management" };
+export const metadata: Metadata = { title: "Employee & User Management" };
 
 export default async function UsersPage() {
   const ctx = await requireAuthContext({ minRole: "admin" });
@@ -41,6 +42,7 @@ export default async function UsersPage() {
         departments={departments}
         actorId={ctx.userId}
         actorRole={ctx.profile.role}
+        firebaseConfigured={isFirebaseConfigured()}
       />
     </PageTransition>
   );

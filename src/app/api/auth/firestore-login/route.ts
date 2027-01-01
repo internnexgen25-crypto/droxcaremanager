@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loginSchema } from "@/lib/validation/auth";
+import { z } from "zod";
 import {
   isFirebaseConfigured,
   isServiceRoleConfigured,
@@ -13,6 +13,12 @@ import { getPostAuthRedirect } from "@/lib/auth/redirects";
 import type { UserRole } from "@/types/database";
 
 export const runtime = "nodejs";
+
+const hybridLoginSchema = z.object({
+  email: z.string().trim().min(2, "Enter your email or Firebase ID.").max(200),
+  password: z.string().min(1, "Password is required.").max(200),
+  next: z.string().optional(),
+});
 
 interface FirestoreUserRecord {
   email?: string;
@@ -40,9 +46,7 @@ function mapFirestoreRole(
   user: FirestoreUserRecord,
   existingPortalRole?: UserRole | null
 ): UserRole {
-  if (user.isSuperAdmin === true) {
-    return "super_admin";
-  }
+  if (user.isSuperAdmin === true) return "super_admin";
 
   const rawRole = String(user.portalRole ?? user.role ?? "")
     .trim()
@@ -51,7 +55,6 @@ function mapFirestoreRole(
   if (rawRole === "super_admin" || rawRole === "superadmin" || rawRole === "founder") {
     return "super_admin";
   }
-
   if (
     rawRole === "admin" ||
     rawRole === "hr" ||
@@ -60,33 +63,66 @@ function mapFirestoreRole(
   ) {
     return existingPortalRole === "super_admin" ? "super_admin" : "admin";
   }
-
   if (rawRole === "team_lead" || rawRole === "lead") {
     return existingPortalRole === "super_admin" ? "super_admin" : "team_lead";
   }
-
   return "member";
+}
+
+async function findFirestoreUser(rawIdentifier: string) {
+  const db = getFirestoreDb();
+  if (!db) return null;
+
+  const trimmed = rawIdentifier.trim();
+  const normalized = trimmed.toLowerCase();
+
+  const byLowerEmail = await db
+    .collection("users")
+    .where("email", "==", normalized)
+    .limit(1)
+    .get();
+  if (!byLowerEmail.empty) return byLowerEmail.docs[0];
+
+  if (trimmed !== normalized) {
+    const byExactEmail = await db
+      .collection("users")
+      .where("email", "==", trimmed)
+      .limit(1)
+      .get();
+    if (!byExactEmail.empty) return byExactEmail.docs[0];
+  }
+
+  // Allow connecting directly via Firebase document ID / UID / Employee ID
+  if (!trimmed.includes("/")) {
+    const byDocId = await db.collection("users").doc(trimmed).get();
+    if (byDocId.exists) return byDocId;
+  }
+
+  const byEmployeeId = await db
+    .collection("users")
+    .where("employeeId", "==", trimmed)
+    .limit(1)
+    .get();
+  if (!byEmployeeId.empty) return byEmployeeId.docs[0];
+
+  const byUid = await db
+    .collection("users")
+    .where("uid", "==", trimmed)
+    .limit(1)
+    .get();
+  if (!byUid.empty) return byUid.docs[0];
+
+  return null;
 }
 
 export async function POST(request: Request) {
   try {
-    if (!isSupabaseConfigured() || !isServiceRoleConfigured()) {
+    if (!isSupabaseConfigured()) {
       return NextResponse.json(
         {
           ok: false,
           message:
-            "Supabase server configuration is incomplete. Check NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
-        },
-        { status: 503 }
-      );
-    }
-
-    if (!isFirebaseConfigured()) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message:
-            "Firebase Firestore login is not configured yet. Add FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY to environment variables.",
+            "Supabase is not configured. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
         },
         { status: 503 }
       );
@@ -98,242 +134,283 @@ export async function POST(request: Request) {
       next?: string;
     };
 
-    const parsed = loginSchema.safeParse({
-      email: body.email ?? "",
-      password: body.password ?? "",
-    });
-
+    const parsed = hybridLoginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
         {
           ok: false,
-          message: "Please enter a valid work email and password.",
+          message: "Please enter your email or Firebase ID and password.",
           fieldErrors: parsed.error.flatten().fieldErrors,
         },
         { status: 400 }
       );
     }
 
-    const rawEmail = parsed.data.email.trim();
-    const normalizedEmail = rawEmail.toLowerCase();
+    const rawIdentifier = parsed.data.email.trim();
     const password = parsed.data.password;
 
-    const db = getFirestoreDb();
-    if (!db) {
-      return NextResponse.json(
-        { ok: false, message: "Unable to initialize Firestore client." },
-        { status: 500 }
-      );
-    }
-
-    let snapshot = await db
-      .collection("users")
-      .where("email", "==", normalizedEmail)
-      .limit(1)
-      .get();
-
-    if (snapshot.empty && rawEmail !== normalizedEmail) {
-      snapshot = await db
-        .collection("users")
-        .where("email", "==", rawEmail)
-        .limit(1)
-        .get();
-    }
-
-    if (snapshot.empty) {
-      return NextResponse.json(
-        { ok: false, message: "Invalid email or password." },
-        { status: 401 }
-      );
-    }
-
-    const userDoc = snapshot.docs[0];
-    const firestoreUser = userDoc.data() as FirestoreUserRecord;
-
-    if (firestoreUser.isExEmployee === true) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message:
-            "Your account is marked as an ex-employee and cannot access the portal.",
-        },
-        { status: 403 }
-      );
-    }
-
-    if (firestoreUser.offerSigned === false) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message:
-            "Please complete your offer onboarding in the HR portal before signing in.",
-        },
-        { status: 403 }
-      );
-    }
-
-    if (firestoreUser.isActive === false || firestoreUser.disabled === true) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message:
-            "Your account has been disabled. Please contact your workspace administrator.",
-        },
-        { status: 403 }
-      );
-    }
-
-    const storedPasswordHash =
-      firestoreUser.passwordHash ??
-      firestoreUser.password ??
-      firestoreUser.hashedPassword;
-
-    if (!verifyScryptPassword(password, storedPasswordHash)) {
-      return NextResponse.json(
-        { ok: false, message: "Invalid email or password." },
-        { status: 401 }
-      );
-    }
-
-    const supabaseAdmin = createAdminSupabaseClient();
     const supabaseSSR = await createServerSupabaseClient();
-    if (!supabaseAdmin || !supabaseSSR) {
+    if (!supabaseSSR) {
       return NextResponse.json(
-        { ok: false, message: "Supabase authentication service unavailable." },
+        { ok: false, message: "Supabase authentication client unavailable." },
         { status: 500 }
       );
     }
 
-    const fullName = String(
-      firestoreUser.fullName ??
-        firestoreUser.full_name ??
-        firestoreUser.name ??
-        normalizedEmail.split("@")[0] ??
-        "Team Member"
-    ).trim();
+    // 1. Try Firebase Firestore HR database if configured
+    if (isFirebaseConfigured()) {
+      const userDoc = await findFirestoreUser(rawIdentifier);
+      if (userDoc) {
+        const firestoreUser = userDoc.data() as FirestoreUserRecord;
 
-    const designation =
-      firestoreUser.designation ??
-      firestoreUser.jobTitle ??
-      firestoreUser.position ??
-      null;
-    const phone = firestoreUser.phone ?? firestoreUser.mobile ?? null;
-
-    // Look up existing profile by email first
-    const { data: existingProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("id, role")
-      .ilike("email", normalizedEmail)
-      .maybeSingle();
-
-    let supabaseUserId = existingProfile?.id ?? null;
-    const resolvedRole = mapFirestoreRole(
-      firestoreUser,
-      (existingProfile?.role as UserRole | undefined) ?? null
-    );
-
-    if (!supabaseUserId) {
-      const { data: created, error: createError } =
-        await supabaseAdmin.auth.admin.createUser({
-          email: normalizedEmail,
-          email_confirm: true,
-          user_metadata: {
-            full_name: fullName,
-            firestore_uid: userDoc.id,
-          },
-        });
-
-      if (createError) {
-        // Fallback: user may exist in auth.users without an active profile row
-        const { data: listData } = await supabaseAdmin.auth.admin.listUsers({
-          page: 1,
-          perPage: 1000,
-        });
-        const matched = listData?.users?.find(
-          (u) => (u.email ?? "").toLowerCase() === normalizedEmail
-        );
-        if (!matched) {
+        if (firestoreUser.isExEmployee === true) {
           return NextResponse.json(
             {
               ok: false,
               message:
-                createError.message || "Unable to provision workspace session.",
+                "Your account is marked as an ex-employee and cannot access the portal.",
+            },
+            { status: 403 }
+          );
+        }
+
+        if (firestoreUser.offerSigned === false) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                "Please complete your offer letter onboarding before signing in.",
+            },
+            { status: 403 }
+          );
+        }
+
+        if (firestoreUser.isActive === false || firestoreUser.disabled === true) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                "Your account has been disabled. Please contact your workspace administrator.",
+            },
+            { status: 403 }
+          );
+        }
+
+        const storedHash =
+          firestoreUser.passwordHash ??
+          firestoreUser.password ??
+          firestoreUser.hashedPassword;
+
+        if (!verifyScryptPassword(password, storedHash)) {
+          return NextResponse.json(
+            { ok: false, message: "Invalid email/Firebase ID or password." },
+            { status: 401 }
+          );
+        }
+
+        if (!isServiceRoleConfigured()) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: "SUPABASE_SERVICE_ROLE_KEY is required to sync Firebase accounts.",
+            },
+            { status: 503 }
+          );
+        }
+
+        const supabaseAdmin = createAdminSupabaseClient();
+        if (!supabaseAdmin) {
+          return NextResponse.json(
+            { ok: false, message: "Admin service unavailable." },
+            { status: 500 }
+          );
+        }
+
+        const normalizedEmail = String(
+          firestoreUser.email ||
+            (rawIdentifier.includes("@")
+              ? rawIdentifier
+              : `${userDoc.id}@droxcare.local`)
+        )
+          .trim()
+          .toLowerCase();
+
+        const fullName = String(
+          firestoreUser.fullName ??
+            firestoreUser.full_name ??
+            firestoreUser.name ??
+            normalizedEmail.split("@")[0] ??
+            "Employee"
+        ).trim();
+
+        const designation =
+          firestoreUser.designation ??
+          firestoreUser.jobTitle ??
+          firestoreUser.position ??
+          null;
+        const phone = firestoreUser.phone ?? firestoreUser.mobile ?? null;
+
+        const { data: existingProfile } = await supabaseAdmin
+          .from("profiles")
+          .select("id, role")
+          .ilike("email", normalizedEmail)
+          .maybeSingle();
+
+        let supabaseUserId = existingProfile?.id ?? null;
+        const resolvedRole = mapFirestoreRole(
+          firestoreUser,
+          (existingProfile?.role as UserRole | undefined) ?? null
+        );
+
+        if (!supabaseUserId) {
+          const { data: created, error: createError } =
+            await supabaseAdmin.auth.admin.createUser({
+              email: normalizedEmail,
+              email_confirm: true,
+              user_metadata: {
+                full_name: fullName,
+                firestore_uid: userDoc.id,
+              },
+            });
+
+          if (createError) {
+            const { data: listData } = await supabaseAdmin.auth.admin.listUsers({
+              page: 1,
+              perPage: 1000,
+            });
+            const matched = listData?.users?.find(
+              (u) => (u.email ?? "").toLowerCase() === normalizedEmail
+            );
+            if (!matched) {
+              return NextResponse.json(
+                {
+                  ok: false,
+                  message:
+                    createError.message || "Unable to provision workspace session.",
+                },
+                { status: 500 }
+              );
+            }
+            supabaseUserId = matched.id;
+          } else {
+            supabaseUserId = created.user.id;
+          }
+        }
+
+        const { error: upsertError } = await supabaseAdmin.from("profiles").upsert(
+          {
+            id: supabaseUserId,
+            email: normalizedEmail,
+            full_name: fullName,
+            designation,
+            phone,
+            role: resolvedRole,
+            is_active: true,
+            deleted_at: null,
+          },
+          { onConflict: "id" }
+        );
+
+        if (upsertError) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: upsertError.message || "Unable to sync employee profile.",
             },
             { status: 500 }
           );
         }
-        supabaseUserId = matched.id;
-      } else {
-        supabaseUserId = created.user.id;
+
+        const { data: linkData, error: linkError } =
+          await supabaseAdmin.auth.admin.generateLink({
+            type: "magiclink",
+            email: normalizedEmail,
+          });
+
+        const tokenHash = linkData?.properties?.hashed_token;
+        if (linkError || !tokenHash) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message:
+                linkError?.message || "Unable to establish workspace session.",
+            },
+            { status: 500 }
+          );
+        }
+
+        const { error: otpError } = await supabaseSSR.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: "magiclink",
+        });
+
+        if (otpError) {
+          return NextResponse.json(
+            {
+              ok: false,
+              message: otpError.message || "Unable to verify workspace session.",
+            },
+            { status: 500 }
+          );
+        }
+
+        return NextResponse.json({
+          ok: true,
+          redirectTo: getPostAuthRedirect(resolvedRole, body.next),
+        });
       }
     }
 
-    // Sync profile metadata & ensure active status
-    const { error: upsertError } = await supabaseAdmin.from("profiles").upsert(
-      {
-        id: supabaseUserId,
-        email: normalizedEmail,
-        full_name: fullName,
-        designation,
-        phone,
-        role: resolvedRole,
-        is_active: true,
-        deleted_at: null,
-      },
-      { onConflict: "id" }
-    );
-
-    if (upsertError) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message: upsertError.message || "Unable to sync user profile.",
-        },
-        { status: 500 }
-      );
-    }
-
-    // Issue verified Supabase SSR session cookies without altering Firestore password
-    const { data: linkData, error: linkError } =
-      await supabaseAdmin.auth.admin.generateLink({
-        type: "magiclink",
-        email: normalizedEmail,
-      });
-
-    const tokenHash = linkData?.properties?.hashed_token;
-    if (linkError || !tokenHash) {
+    // 2. Fallback to Local Portal DB Authentication (Admin-created employee IDs)
+    const loginEmail = rawIdentifier.toLowerCase();
+    if (!loginEmail.includes("@")) {
       return NextResponse.json(
         {
           ok: false,
           message:
-            linkError?.message || "Unable to establish workspace session.",
+            "Firebase ID not found. Enter your portal email address or check your Firebase ID.",
         },
-        { status: 500 }
+        { status: 401 }
       );
     }
 
-    const { error: otpError } = await supabaseSSR.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: "magiclink",
-    });
+    const { data: localAuth, error: localError } =
+      await supabaseSSR.auth.signInWithPassword({
+        email: loginEmail,
+        password,
+      });
 
-    if (otpError) {
+    if (localError || !localAuth.user) {
+      return NextResponse.json(
+        { ok: false, message: "Invalid email or password." },
+        { status: 401 }
+      );
+    }
+
+    const { data: localProfile } = await supabaseSSR
+      .from("profiles")
+      .select("role, is_active, deleted_at")
+      .eq("id", localAuth.user.id)
+      .maybeSingle();
+
+    if (!localProfile || localProfile.deleted_at || !localProfile.is_active) {
+      await supabaseSSR.auth.signOut();
       return NextResponse.json(
         {
           ok: false,
-          message: otpError.message || "Unable to verify workspace session.",
+          message:
+            "Your account is inactive or disabled. Please contact your workspace administrator.",
         },
-        { status: 500 }
+        { status: 403 }
       );
     }
 
-    const redirectTo = getPostAuthRedirect(resolvedRole, body.next);
     return NextResponse.json({
       ok: true,
-      redirectTo,
+      redirectTo: getPostAuthRedirect(localProfile.role as UserRole, body.next),
     });
   } catch (error) {
-    console.error("[firestore-login] Unexpected error:", error);
+    console.error("[hybrid-login] Unexpected error:", error);
     return NextResponse.json(
       {
         ok: false,
