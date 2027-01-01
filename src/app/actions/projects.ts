@@ -7,42 +7,16 @@ import { getSessionContext } from "@/lib/auth/session";
 import { canPerform } from "@/lib/auth/permissions";
 import { notifyUserWithEmail } from "@/lib/notify";
 import { recordAuditLog } from "@/lib/audit";
+import {
+  createProjectWithEmployees,
+  updateProjectWithEmployees,
+} from "@/lib/projects-service";
+import type { ProjectPayloadInput } from "@/lib/validation/projects";
 import type { ActionResult } from "@/app/actions/auth";
 import type { ProjectStatus, TaskPriority } from "@/types/database";
 
-const createProjectV2Schema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(2, "Code must be at least 2 characters.")
-    .max(20)
-    .regex(/^[A-Za-z0-9_-]+$/, "Use letters, numbers, dashes, or underscores."),
-  name: z.string().trim().min(2, "Project name is required.").max(120),
-  description: z.string().trim().max(2000).optional().or(z.literal("")),
-  color: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).default("#FF5800"),
-  status: z
-    .enum([
-      "not_started",
-      "planning",
-      "in_progress",
-      "active",
-      "on_hold",
-      "at_risk",
-      "completed",
-      "cancelled",
-      "archived",
-    ])
-    .default("planning"),
-  priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
-  teamId: z.string().uuid().optional().or(z.literal("")),
-  ownerId: z.string().uuid().optional().or(z.literal("")),
-  departmentId: z.string().uuid().optional().or(z.literal("")),
-  startDate: z.string().optional().or(z.literal("")),
-  dueDate: z.string().optional().or(z.literal("")),
-});
-
 export async function createProjectAction(
-  input: z.infer<typeof createProjectV2Schema>
+  input: ProjectPayloadInput
 ): Promise<ActionResult & { projectId?: string }> {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return { ok: false, message: "Supabase is not configured." };
@@ -52,82 +26,34 @@ export async function createProjectAction(
     return { ok: false, message: "Only Admins and Super Admins can create projects." };
   }
 
-  const parsed = createProjectV2Schema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      message: "Check project fields.",
-      fieldErrors: parsed.error.flatten().fieldErrors,
-    };
+  const result = await createProjectWithEmployees(supabase, ctx, input);
+  return {
+    ok: result.ok,
+    message: result.message,
+    fieldErrors: result.fieldErrors,
+    projectId: result.data?.projectId,
+  };
+}
+
+export async function updateProjectAction(
+  projectId: string,
+  input: ProjectPayloadInput
+): Promise<ActionResult & { projectId?: string }> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase is not configured." };
+
+  const ctx = await getSessionContext();
+  if (!ctx || !canPerform(ctx.profile.role, "manage_projects")) {
+    return { ok: false, message: "Only Admins and Super Admins can update projects." };
   }
 
-  const { data: created, error } = await supabase
-    .from("projects")
-    .insert({
-      code: parsed.data.code.toUpperCase(),
-      name: parsed.data.name,
-      description: parsed.data.description || null,
-      color: parsed.data.color,
-      status: parsed.data.status,
-      priority: parsed.data.priority,
-      team_id: parsed.data.teamId || null,
-      owner_id: parsed.data.ownerId || ctx.userId,
-      department_id: parsed.data.departmentId || null,
-      start_date: parsed.data.startDate || null,
-      due_date: parsed.data.dueDate || null,
-    })
-    .select("id")
-    .single();
-
-  if (error || !created) {
-    return { ok: false, message: error?.message || "Unable to create project." };
-  }
-
-  await supabase.from("project_activity_logs").insert({
-    project_id: created.id,
-    actor_id: ctx.userId,
-    action: "project_created",
-    details: { name: parsed.data.name, status: parsed.data.status, priority: parsed.data.priority },
-  });
-
-  await recordAuditLog(supabase, {
-    actorId: ctx.userId,
-    entityType: "project",
-    entityId: created.id,
-    action: "project_created",
-    details: { code: parsed.data.code.toUpperCase(), name: parsed.data.name, status: parsed.data.status },
-  });
-
-  if (parsed.data.ownerId && parsed.data.ownerId !== ctx.userId) {
-    await notifyUserWithEmail(supabase, {
-      recipientId: parsed.data.ownerId,
-      actorId: ctx.userId,
-      type: "task_assigned",
-      prefKey: "task_assigned",
-      title: `Assigned as Project Manager: ${parsed.data.name}`,
-      message: `${ctx.profile.full_name} assigned you to manage project ${parsed.data.code.toUpperCase()}.`,
-      actionUrl: `/projects/${created.id}`,
-      emailPayload: {
-        subject: `New Project Ownership: ${parsed.data.code.toUpperCase()} — ${parsed.data.name}`,
-        eyebrow: "PROJECT MANAGER ASSIGNMENT",
-        title: parsed.data.name,
-        message: `${ctx.profile.full_name} created a project and assigned you as Project Manager.`,
-        meta: [
-          { label: "Project Code", value: parsed.data.code.toUpperCase() },
-          { label: "Target Date", value: parsed.data.dueDate || "Not set" },
-          { label: "Assigned By", value: ctx.profile.full_name },
-        ],
-        ctaLabel: "Open Project Command Center",
-        actionPath: `/projects/${created.id}`,
-      },
-    });
-  }
-
-  revalidatePath("/projects");
-  revalidatePath("/dashboard");
-  revalidatePath("/team");
-  revalidatePath("/audit-logs");
-  return { ok: true, projectId: created.id, message: "Project created." };
+  const result = await updateProjectWithEmployees(supabase, ctx, projectId, input);
+  return {
+    ok: result.ok,
+    message: result.message,
+    fieldErrors: result.fieldErrors,
+    projectId: result.data?.projectId,
+  };
 }
 
 export async function updateProjectStatusAction(

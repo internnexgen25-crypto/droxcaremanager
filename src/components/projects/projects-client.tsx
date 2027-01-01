@@ -11,15 +11,15 @@ import {
   CalendarClock,
   CheckCircle2,
   FolderKanban,
-  Loader2,
   MoreHorizontal,
+  Pencil,
   Plus,
   Sparkles,
   UserCheck,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createProjectAction, updateProjectStatusAction } from "@/app/actions/projects";
+import { updateProjectStatusAction } from "@/app/actions/projects";
 import { formatISTDate } from "@/lib/timezone";
 import { cn, getInitials, PRIORITY_META } from "@/lib/utils";
 import type {
@@ -33,16 +33,13 @@ import type {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,19 +48,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input, Label, Textarea } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
 
-export interface ProjectSummary extends Omit<Project, "owner" | "department"> {
+export interface ProjectSummary extends Omit<Project, "owner" | "department" | "creator"> {
   owner?: Pick<Profile, "id" | "full_name"> | null;
+  creatorName?: string | null;
   department?: Pick<Department, "id" | "name"> | null;
   teamName?: string | null;
   teamColor?: string | null;
-  teamMembersList?: { id: string; full_name: string }[];
+  teamMembersList?: {
+    id: string;
+    full_name: string;
+    email?: string;
+    designation?: string | null;
+  }[];
+  assignedEmployeeCount?: number;
   totalTasks: number;
   completedTasks: number;
   predictedDate?: string | null;
@@ -84,68 +87,24 @@ const PROJECT_STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
 export function ProjectsClient({
   projects,
   teams,
-  departments,
-  teamMembers,
   canManageProjects,
   initialTeamFilter = "all",
 }: {
   projects: ProjectSummary[];
   teams: Pick<Team, "id" | "name" | "color">[];
-  departments: Pick<Department, "id" | "name">[];
-  teamMembers: Pick<Profile, "id" | "full_name">[];
   canManageProjects: boolean;
   initialTeamFilter?: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [submitting, setSubmitting] = React.useState(false);
   const [teamFilter, setTeamFilter] = React.useState(initialTeamFilter);
 
-  const [code, setCode] = React.useState("");
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [color, setColor] = React.useState("#2563EB");
-  const [priority, setPriority] = React.useState<TaskPriority>("high");
-  const [status, setStatus] = React.useState<ProjectStatus>("planning");
-  const [teamId, setTeamId] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  const [ownerId, setOwnerId] = React.useState("");
-  const [startDate, setStartDate] = React.useState("");
-  const [dueDate, setDueDate] = React.useState("");
-
-  const scoped = projects.filter((p) => teamFilter === "all" || p.team_id === teamFilter);
-  const activeList = scoped.filter((p) => p.status !== "completed" && p.status !== "cancelled");
+  const scoped = projects.filter(
+    (p) => teamFilter === "all" || p.team_id === teamFilter
+  );
+  const activeList = scoped.filter(
+    (p) => p.status !== "completed" && p.status !== "cancelled"
+  );
   const completedList = scoped.filter((p) => p.status === "completed");
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    const result = await createProjectAction({
-      code,
-      name,
-      description,
-      color,
-      priority,
-      status,
-      teamId,
-      departmentId,
-      ownerId,
-      startDate,
-      dueDate,
-    });
-    setSubmitting(false);
-    if (!result.ok) {
-      toast.error(result.message || "Unable to create project.");
-      return;
-    }
-    toast.success("Project created.");
-    setCode("");
-    setName("");
-    setDescription("");
-    setTeamId("");
-    setOpen(false);
-    router.refresh();
-  }
 
   function renderCards(list: ProjectSummary[]) {
     if (list.length === 0) {
@@ -153,7 +112,17 @@ export function ProjectsClient({
         <EmptyState
           icon={<FolderKanban className="h-5 w-5" />}
           title="No projects in this view"
-          description="Projects organize team ownership, milestones, daily progress history, and intelligent completion predictions."
+          description="Create a project with start/end dates and assign employees to track deliverables, progress, and timelines."
+          action={
+            canManageProjects ? (
+              <Button asChild variant="gradient">
+                <Link href="/projects/new">
+                  <Plus className="h-4 w-4" />
+                  Create Project
+                </Link>
+              </Button>
+            ) : undefined
+          }
         />
       );
     }
@@ -167,20 +136,29 @@ export function ProjectsClient({
               : project.totalTasks > 0
                 ? Math.round((project.completedTasks / project.totalTasks) * 100)
                 : Number(project.completion_percent ?? 0);
-          const pMeta = PRIORITY_META[(project.priority ?? "medium") as TaskPriority];
+          const pMeta =
+            PRIORITY_META[(project.priority ?? "medium") as TaskPriority];
           const atRisk =
             project.scheduleHealth === "at_risk" ||
             project.scheduleHealth === "delayed" ||
             project.status === "at_risk";
           const isCompleted = project.status === "completed";
           const members = project.teamMembersList ?? [];
+          const assignedCount =
+            project.assignedEmployeeCount ?? members.length;
+          const creatorLabel =
+            project.creatorName ?? project.owner?.full_name ?? null;
 
           return (
             <motion.div
               key={project.id}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: Math.min(idx * 0.04, 0.28), ease: EASE_STANDARD }}
+              transition={{
+                duration: 0.28,
+                delay: Math.min(idx * 0.04, 0.28),
+                ease: EASE_STANDARD,
+              }}
             >
               <Card
                 className={cn(
@@ -210,7 +188,9 @@ export function ProjectsClient({
                           pMeta.badgeClass
                         )}
                       >
-                        <span className={cn("h-1.5 w-1.5 rounded-full", pMeta.dotClass)} />
+                        <span
+                          className={cn("h-1.5 w-1.5 rounded-full", pMeta.dotClass)}
+                        />
                         {pMeta.label}
                       </span>
                     </div>
@@ -218,9 +198,13 @@ export function ProjectsClient({
                     <div className="flex items-center gap-1">
                       <Badge
                         variant={
-                          isCompleted ? "success" : atRisk ? "destructive" : "secondary"
+                          isCompleted
+                            ? "success"
+                            : atRisk
+                              ? "destructive"
+                              : "secondary"
                         }
-                        className="capitalize text-[10px]"
+                        className="text-[10px] capitalize"
                       >
                         {project.status.replaceAll("_", " ")}
                       </Badge>
@@ -244,9 +228,17 @@ export function ProjectsClient({
                           <DropdownMenuSeparator />
                           <DropdownMenuItem asChild>
                             <Link href={`/projects/${project.id}`}>
-                              Open Intelligence View
+                              View Project Details
                             </Link>
                           </DropdownMenuItem>
+                          {canManageProjects && (
+                            <DropdownMenuItem asChild>
+                              <Link href={`/projects/${project.id}/edit`}>
+                                <Pencil className="mr-2 h-3.5 w-3.5" />
+                                Edit Project &amp; Team
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           {project.team_id && (
                             <DropdownMenuItem asChild>
                               <Link href={`/team/${project.team_id}`}>
@@ -264,8 +256,13 @@ export function ProjectsClient({
                                 <DropdownMenuItem
                                   key={opt.value}
                                   onSelect={async () => {
-                                    await updateProjectStatusAction(project.id, opt.value);
-                                    toast.success(`Status updated to ${opt.label}`);
+                                    await updateProjectStatusAction(
+                                      project.id,
+                                      opt.value
+                                    );
+                                    toast.success(
+                                      `Status updated to ${opt.label}`
+                                    );
                                     router.refresh();
                                   }}
                                 >
@@ -279,7 +276,10 @@ export function ProjectsClient({
                     </div>
                   </div>
 
-                  <Link href={`/projects/${project.id}`} className="group/title block pt-1.5">
+                  <Link
+                    href={`/projects/${project.id}`}
+                    className="group/title block pt-1.5"
+                  >
                     <CardTitle className="text-lg transition-colors group-hover/title:text-blue-600 dark:group-hover/title:text-sky-400">
                       {project.name}
                     </CardTitle>
@@ -290,28 +290,18 @@ export function ProjectsClient({
                 </CardHeader>
 
                 <CardContent className="mt-auto space-y-4">
-                  {/* Team & Manager Badges */}
+                  {/* Creator & Assigned Team Count */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    {project.teamName ? (
-                      <Link
-                        href={project.team_id ? `/team/${project.team_id}` : "/team"}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-2.5 py-0.5 text-[11px] font-semibold text-foreground hover:border-blue-500/40"
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: project.teamColor || "#2563EB" }}
-                        />
-                        <Users className="h-3 w-3 text-muted-foreground" />
-                        {project.teamName}
-                      </Link>
-                    ) : (
-                      <span className="text-[11px] text-muted-foreground">Unassigned team</span>
-                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+                      <Users className="h-3 w-3 text-[#2563EB]" />
+                      {assignedCount} employee{assignedCount === 1 ? "" : "s"}
+                    </span>
 
-                    {project.owner?.full_name && (
+                    {creatorLabel && (
                       <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                         <UserCheck className="h-3 w-3 text-blue-500" />
-                        <strong className="text-foreground">{project.owner.full_name}</strong>
+                        Created by{" "}
+                        <strong className="text-foreground">{creatorLabel}</strong>
                       </span>
                     )}
                   </div>
@@ -320,10 +310,14 @@ export function ProjectsClient({
                   <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/30 p-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">
-                        <strong className="text-foreground">{project.completedTasks}</strong>/
-                        {project.totalTasks} deliverables
+                        <strong className="text-foreground">
+                          {project.completedTasks}
+                        </strong>
+                        /{project.totalTasks} deliverables
                       </span>
-                      <span className="font-extrabold tabular-nums text-foreground">{pct}%</span>
+                      <span className="font-extrabold tabular-nums text-foreground">
+                        {pct}%
+                      </span>
                     </div>
                     <Progress
                       value={pct}
@@ -337,19 +331,21 @@ export function ProjectsClient({
                     />
                   </div>
 
-                  {/* Dates Strip: Start / Expected / Predicted */}
+                  {/* Dates Strip: Start / End / Forecast */}
                   <div className="grid grid-cols-3 gap-2 rounded-xl border border-border/60 bg-background/60 px-2.5 py-2 text-[10px]">
                     <div>
                       <p className="flex items-center gap-1 font-medium text-muted-foreground">
                         <Calendar className="h-2.5 w-2.5" /> Start
                       </p>
                       <p className="mt-0.5 font-bold tabular-nums text-foreground">
-                        {project.start_date ? formatISTDate(project.start_date) : "—"}
+                        {project.start_date
+                          ? formatISTDate(project.start_date)
+                          : "—"}
                       </p>
                     </div>
                     <div>
                       <p className="flex items-center gap-1 font-medium text-muted-foreground">
-                        <CalendarClock className="h-2.5 w-2.5" /> Target
+                        <CalendarClock className="h-2.5 w-2.5" /> End Date
                       </p>
                       <p className="mt-0.5 font-bold tabular-nums text-foreground">
                         {project.due_date ? formatISTDate(project.due_date) : "—"}
@@ -380,17 +376,22 @@ export function ProjectsClient({
                   {isCompleted && (
                     <p className="inline-flex w-full items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      Completed &amp; Verified ({formatISTDate(project.actual_completed_at)})
+                      Completed &amp; Verified (
+                      {formatISTDate(project.actual_completed_at)})
                     </p>
                   )}
 
-                  {/* Footer: Member Avatars + Open Link */}
+                  {/* Footer: Assigned Employee Avatars + Open Link */}
                   <div className="flex items-center justify-between border-t border-border/70 pt-3 text-xs">
                     <div className="flex items-center gap-1.5">
                       {members.length > 0 ? (
                         <div className="flex -space-x-2">
                           {members.slice(0, 4).map((m) => (
-                            <Avatar key={m.id} className="h-6 w-6 border-2 border-card" title={m.full_name}>
+                            <Avatar
+                              key={m.id}
+                              className="h-6 w-6 border-2 border-card"
+                              title={m.full_name}
+                            >
                               <AvatarFallback className="text-[9px] font-bold">
                                 {getInitials(m.full_name)}
                               </AvatarFallback>
@@ -403,14 +404,16 @@ export function ProjectsClient({
                           )}
                         </div>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">No roster</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          No employees assigned
+                        </span>
                       )}
                     </div>
                     <Link
                       href={`/projects/${project.id}`}
                       className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline dark:text-sky-400"
                     >
-                      Open Command <ArrowRight className="h-3.5 w-3.5" />
+                      View Details <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
                 </CardContent>
@@ -426,85 +429,31 @@ export function ProjectsClient({
     <div className="space-y-6">
       <PageHeader
         title="Projects & Portfolio Lifecycle"
-        description="Team-aligned initiatives with real progress percentages, intelligent deadline forecasting, and milestone timelines."
+        description="Projects with assigned employee teams, creator accountability, real progress percentages, and milestone timelines."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <SelectField value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="h-9 w-44">
-              <option value="all">All Teams</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </SelectField>
+            {teams.length > 0 && (
+              <SelectField
+                value={teamFilter}
+                onChange={(e) => setTeamFilter(e.target.value)}
+                className="h-9 w-44"
+                aria-label="Filter projects by team"
+              >
+                <option value="all">All Teams</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </SelectField>
+            )}
             {canManageProjects && (
-              <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4" />
-                    New Project
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>Create Project</DialogTitle>
-                    <DialogDescription>Assign a team, manager, priority, and target dates.</DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleCreate} className="space-y-3.5">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1"><Label>Code</Label><Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="DROX-01" required /></div>
-                      <div className="space-y-1 sm:col-span-2"><Label>Project Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
-                    </div>
-                    <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Deliverables and scope..." />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label>Assigned Team</Label>
-                        <SelectField value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-                          <option value="">Select team...</option>
-                          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Project Manager</Label>
-                        <SelectField value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-                          <option value="">Default to me</option>
-                          {teamMembers.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Priority</Label>
-                        <SelectField value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
-                          <option value="urgent">Urgent</option>
-                          <option value="high">High</option>
-                          <option value="medium">Medium</option>
-                          <option value="low">Low</option>
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Initial Status</Label>
-                        <SelectField value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
-                          {PROJECT_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1"><Label>Start Date</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></div>
-                      <div className="space-y-1"><Label>Expected Completion</Label><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
-                      <div className="space-y-1">
-                        <Label>Department</Label>
-                        <SelectField value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                          <option value="">None</option>
-                          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                        </SelectField>
-                      </div>
-                      <div className="space-y-1"><Label>Color</Label><Input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 p-1" /></div>
-                    </div>
-                    <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                      <Button type="submit" disabled={submitting}>
-                        {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                        Create Project
-                      </Button>
-                    </DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
+              <Button asChild variant="gradient">
+                <Link href="/projects/new">
+                  <Plus className="h-4 w-4" />
+                  Create Project
+                </Link>
+              </Button>
             )}
           </div>
         }
@@ -512,8 +461,12 @@ export function ProjectsClient({
 
       <Tabs defaultValue="active">
         <TabsList>
-          <TabsTrigger value="active">Active &amp; Planning ({activeList.length})</TabsTrigger>
-          <TabsTrigger value="completed">Completed Projects ({completedList.length})</TabsTrigger>
+          <TabsTrigger value="active">
+            Active &amp; Planning ({activeList.length})
+          </TabsTrigger>
+          <TabsTrigger value="completed">
+            Completed Projects ({completedList.length})
+          </TabsTrigger>
           <TabsTrigger value="all">All ({scoped.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="active">{renderCards(activeList)}</TabsContent>

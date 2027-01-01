@@ -333,7 +333,7 @@ export function Topbar({
             )}
             {canManageProjects && (
               <DropdownMenuItem asChild>
-                <Link href="/projects">
+                <Link href="/projects/new">
                   <FolderPlus className="text-violet-500" />
                   New Project
                 </Link>

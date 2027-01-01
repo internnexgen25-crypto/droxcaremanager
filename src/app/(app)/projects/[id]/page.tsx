@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireAuthContext } from "@/lib/auth/session";
 import { canPerform } from "@/lib/auth/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { computeProjectPrediction } from "@/lib/project-intelligence";
+import { formatEmployeeShortId } from "@/lib/validation/projects";
+import { isAdminOrAbove } from "@/lib/utils";
 import type {
   Department,
   Profile,
@@ -40,21 +42,17 @@ export default async function ProjectDetailPage({
 
   const { data: projectRow } = await supabase
     .from("projects")
-    .select(
-      "*, owner:profiles!projects_owner_id_fkey(id, full_name), department:departments!projects_department_id_fkey(id, name)"
-    )
+    .select("*")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
 
   if (!projectRow) notFound();
 
-  const project = projectRow as unknown as Project & {
-    owner?: Pick<Profile, "id" | "full_name"> | null;
-    department?: Pick<Department, "id" | "name"> | null;
-  };
+  const project = projectRow as Project;
 
   const [
+    projectMembersRes,
     teamRes,
     teamMembersRes,
     tasksRes,
@@ -63,17 +61,30 @@ export default async function ProjectDetailPage({
     meetingsRes,
     logsRes,
     profilesRes,
+    departmentsRes,
   ] = await Promise.all([
+    supabase
+      .from("project_members")
+      .select("*")
+      .eq("project_id", id)
+      .order("created_at", { ascending: true }),
     project.team_id
-      ? supabase.from("teams").select("id, name, color").eq("id", project.team_id).maybeSingle()
+      ? supabase
+          .from("teams")
+          .select("id, name, color")
+          .eq("id", project.team_id)
+          .maybeSingle()
       : Promise.resolve({ data: null }),
     project.team_id
-      ? supabase.from("team_members").select("user_id, role").eq("team_id", project.team_id)
+      ? supabase
+          .from("team_members")
+          .select("user_id, role, added_at")
+          .eq("team_id", project.team_id)
       : Promise.resolve({ data: [] }),
     supabase
       .from("tasks")
       .select(
-        "id, task_code, title, status, priority, progress_percent, deadline_at, completed_at, created_at, primary_assignee_id"
+        "id, task_code, title, status, priority, progress_percent, deadline_at, completed_at, created_at, primary_assignee_id, created_by"
       )
       .eq("project_id", id)
       .is("deleted_at", null)
@@ -91,7 +102,9 @@ export default async function ProjectDetailPage({
       .order("due_date", { ascending: true }),
     supabase
       .from("meetings")
-      .select("id, title, provider, meeting_url, external_meeting_id, start_at, end_at, status")
+      .select(
+        "id, title, provider, meeting_url, external_meeting_id, start_at, end_at, status"
+      )
       .eq("project_id", id)
       .is("deleted_at", null)
       .order("start_at", { ascending: true }),
@@ -101,24 +114,27 @@ export default async function ProjectDetailPage({
       .eq("project_id", id)
       .order("created_at", { ascending: false })
       .limit(40),
-    supabase.from("profiles").select("id, full_name, email, designation, role").is("deleted_at", null),
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, designation, department_id, role")
+      .is("deleted_at", null),
+    supabase.from("departments").select("id, name").is("deleted_at", null),
   ]);
 
-  const profileMap = new Map<
-    string,
-    { full_name: string; email: string; designation: string | null; role: string }
-  >();
-  for (const p of (profilesRes.data ?? []) as {
+  const pmRows = (projectMembersRes.data ?? []) as {
     id: string;
-    full_name: string;
-    email: string;
-    designation: string | null;
+    project_id: string;
+    user_id: string;
+    role: "manager" | "member" | "viewer";
+    created_at: string;
+    assigned_at?: string;
+  }[];
+  const tmRows = (teamMembersRes.data ?? []) as {
+    user_id: string;
     role: string;
-  }[]) {
-    profileMap.set(p.id, p);
-  }
-
-  const tasksRaw = (tasksRes.data ?? []) as Pick<
+    added_at?: string;
+  }[];
+  const tasksRaw = (tasksRes.data ?? []) as (Pick<
     Task,
     | "id"
     | "task_code"
@@ -130,7 +146,54 @@ export default async function ProjectDetailPage({
     | "completed_at"
     | "created_at"
     | "primary_assignee_id"
-  >[];
+  > & { created_by?: string })[];
+
+  // Prevent unauthorized access to project details
+  const hasAccess =
+    isAdminOrAbove(ctx.profile.role) ||
+    project.created_by === ctx.userId ||
+    project.owner_id === ctx.userId ||
+    pmRows.some((pm) => pm.user_id === ctx.userId) ||
+    tmRows.some((tm) => tm.user_id === ctx.userId) ||
+    tasksRaw.some(
+      (t) => t.primary_assignee_id === ctx.userId || t.created_by === ctx.userId
+    );
+
+  if (!hasAccess) {
+    redirect("/projects?error=forbidden");
+  }
+
+  const deptMap = new Map(
+    ((departmentsRes.data ?? []) as Pick<Department, "id" | "name">[]).map((d) => [
+      d.id,
+      d.name,
+    ])
+  );
+
+  const profileMap = new Map<
+    string,
+    {
+      full_name: string;
+      email: string;
+      designation: string | null;
+      department_name: string | null;
+      role: string;
+    }
+  >();
+  for (const p of (profilesRes.data ?? []) as Pick<
+    Profile,
+    "id" | "full_name" | "email" | "designation" | "department_id" | "role"
+  >[]) {
+    profileMap.set(p.id, {
+      full_name: p.full_name,
+      email: p.email,
+      designation: p.designation,
+      department_name: p.department_id
+        ? deptMap.get(p.department_id) ?? null
+        : null,
+      role: p.role,
+    });
+  }
 
   const taskIds = tasksRaw.map((t) => t.id);
   let files: ProjectFileRow[] = [];
@@ -142,15 +205,17 @@ export default async function ProjectDetailPage({
       .order("created_at", { ascending: false });
 
     const taskCodeMap = new Map(tasksRaw.map((t) => [t.id, t.task_code]));
-    files = ((attData ?? []) as {
-      id: string;
-      task_id: string;
-      uploaded_by: string;
-      file_name: string;
-      file_size: number;
-      mime_type: string | null;
-      created_at: string;
-    }[]).map((f) => ({
+    files = (
+      (attData ?? []) as {
+        id: string;
+        task_id: string;
+        uploaded_by: string;
+        file_name: string;
+        file_size: number;
+        mime_type: string | null;
+        created_at: string;
+      }[]
+    ).map((f) => ({
       id: f.id,
       taskId: f.task_id,
       taskCode: taskCodeMap.get(f.task_id) ?? "TASK",
@@ -177,16 +242,18 @@ export default async function ProjectDetailPage({
       : null,
   }));
 
-  const dailyProgress: DailyProgressWithAuthor[] = ((progressRes.data ?? []) as ProjectDailyProgress[]).map(
-    (dp) => ({
-      ...dp,
-      author_name: profileMap.get(dp.author_id)?.full_name ?? "Team Member",
-    })
-  );
+  const dailyProgress: DailyProgressWithAuthor[] = (
+    (progressRes.data ?? []) as ProjectDailyProgress[]
+  ).map((dp) => ({
+    ...dp,
+    author_name: profileMap.get(dp.author_id)?.full_name ?? "Team Member",
+  }));
 
   let dailyProgressVelocity: number | undefined;
   const ascDates = new Map<string, number>();
-  for (const dp of [...dailyProgress].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+  for (const dp of [...dailyProgress].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at)
+  )) {
     ascDates.set(dp.progress_date, dp.tasks_completed_count);
   }
   const dateVals = Array.from(ascDates.values());
@@ -203,26 +270,44 @@ export default async function ProjectDetailPage({
     dailyProgressVelocity,
   });
 
-  const roster: ProjectRosterMember[] = ((teamMembersRes.data ?? []) as {
-    user_id: string;
-    role: string;
-  }[]).map((tm) => {
-    const prof = profileMap.get(tm.user_id);
+  // Build deduplicated roster: project_members first, merged with legacy team_members if present
+  const rosterByUser = new Map<string, ProjectRosterMember>();
+  const addRosterEntry = (
+    userId: string,
+    roleLabel: string,
+    assignedAt?: string
+  ) => {
+    if (rosterByUser.has(userId)) return;
+    const prof = profileMap.get(userId);
     const openTaskCount = tasksRaw.filter(
       (t) =>
-        t.primary_assignee_id === tm.user_id &&
+        t.primary_assignee_id === userId &&
         t.status !== "completed" &&
         t.status !== "cancelled"
     ).length;
-    return {
-      id: tm.user_id,
-      full_name: prof?.full_name ?? "Team Member",
+    rosterByUser.set(userId, {
+      id: userId,
+      employee_code: formatEmployeeShortId(userId),
+      full_name: prof?.full_name ?? "Employee",
       email: prof?.email ?? "",
       designation: prof?.designation ?? null,
-      teamRole: tm.role,
+      departmentName: prof?.department_name ?? null,
+      teamRole: roleLabel,
+      assignedAt: assignedAt ?? null,
       openTaskCount,
-    };
-  });
+    });
+  };
+
+  for (const pm of pmRows) {
+    addRosterEntry(pm.user_id, pm.role, pm.assigned_at ?? pm.created_at);
+  }
+  for (const tm of tmRows) {
+    addRosterEntry(tm.user_id, tm.role, tm.added_at);
+  }
+
+  const roster = Array.from(rosterByUser.values());
+  const creatorId = project.created_by ?? project.owner_id ?? null;
+  const creatorProf = creatorId ? profileMap.get(creatorId) : undefined;
 
   const milestones = (milestonesRes.data ?? []) as ProjectMilestone[];
   const meetings = (meetingsRes.data ?? []) as ProjectMeetingRow[];
@@ -239,7 +324,9 @@ export default async function ProjectDetailPage({
     action: log.action,
     details: log.details ?? {},
     created_at: log.created_at,
-    actor_name: log.actor_id ? profileMap.get(log.actor_id)?.full_name ?? "System" : "System",
+    actor_name: log.actor_id
+      ? profileMap.get(log.actor_id)?.full_name ?? "System"
+      : "System",
   }));
 
   return (
@@ -248,8 +335,13 @@ export default async function ProjectDetailPage({
         project={project}
         team={(teamRes.data as Pick<Team, "id" | "name" | "color"> | null) ?? null}
         roster={roster}
-        ownerName={project.owner?.full_name ?? null}
-        departmentName={project.department?.name ?? null}
+        ownerName={creatorProf?.full_name ?? null}
+        creatorEmail={creatorProf?.email ?? null}
+        departmentName={
+          project.department_id
+            ? deptMap.get(project.department_id) ?? null
+            : null
+        }
         tasks={tasks}
         dailyProgress={dailyProgress}
         milestones={milestones}

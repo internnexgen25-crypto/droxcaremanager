@@ -126,6 +126,8 @@ export interface Project {
   team_id?: string | null;
   owner_id: string | null;
   owner?: Profile | null;
+  created_by?: string | null;
+  creator?: Profile | null;
   department_id: string | null;
   department?: Department | null;
   start_date: string | null;
@@ -388,6 +390,7 @@ export interface ProjectMember {
   user_id: string;
   role: "manager" | "member" | "viewer";
   added_by: string | null;
+  assigned_at?: string;
   created_at: string;
   user?: Profile;
 }

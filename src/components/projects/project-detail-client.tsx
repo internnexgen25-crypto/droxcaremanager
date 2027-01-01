@@ -25,6 +25,7 @@ import {
   Loader2,
   Milestone,
   Paperclip,
+  Pencil,
   Plus,
   Sparkles,
   TrendingUp,
@@ -119,10 +120,13 @@ export interface ProjectMeetingRow
 
 export interface ProjectRosterMember {
   id: string;
+  employee_code?: string;
   full_name: string;
   email: string;
   designation: string | null;
+  departmentName?: string | null;
   teamRole: string;
+  assignedAt?: string | null;
   openTaskCount: number;
 }
 
@@ -272,6 +276,7 @@ export function ProjectDetailClient({
   team,
   roster,
   ownerName,
+  creatorEmail,
   departmentName,
   tasks,
   dailyProgress,
@@ -286,6 +291,7 @@ export function ProjectDetailClient({
   team: Pick<Team, "id" | "name" | "color"> | null;
   roster: ProjectRosterMember[];
   ownerName: string | null;
+  creatorEmail?: string | null;
   departmentName: string | null;
   tasks: ProjectTaskRow[];
   dailyProgress: DailyProgressWithAuthor[];
@@ -747,9 +753,14 @@ export function ProjectDetailClient({
               {ownerName && (
                 <span className="inline-flex items-center gap-1.5">
                   <Flag className="h-3.5 w-3.5" />
-                  Manager: <strong className="text-foreground">{ownerName}</strong>
+                  Created by: <strong className="text-foreground">{ownerName}</strong>
+                  {creatorEmail ? ` (${creatorEmail})` : ""}
                 </span>
               )}
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5" />
+                Team: <strong className="text-foreground">{roster.length} employee{roster.length === 1 ? "" : "s"}</strong>
+              </span>
               {departmentName && (
                 <span className="inline-flex items-center gap-1.5">
                   <FolderKanban className="h-3.5 w-3.5" />
@@ -762,8 +773,12 @@ export function ProjectDetailClient({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock className="h-3.5 w-3.5" />
-                Expected:{" "}
+                End Date:{" "}
                 <strong className="text-foreground">{project.due_date || "Not set"}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                Created: <strong className="text-foreground">{formatISTDate(project.created_at)}</strong>
               </span>
             </div>
 
@@ -771,6 +786,12 @@ export function ProjectDetailClient({
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
               {canManageProjects && (
                 <>
+                  <Button asChild variant="outline" className="h-9 gap-1.5">
+                    <Link href={`/projects/${project.id}/edit`}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit Project
+                    </Link>
+                  </Button>
                   <div className="w-36">
                     <SelectField
                       value={project.priority ?? "medium"}
@@ -1165,6 +1186,71 @@ export function ProjectDetailClient({
               </CardContent>
             </Card>
           )}
+
+          {/* Assigned Employees & Creation Info */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Users className="h-4 w-4 text-[#2563EB]" />
+                  Assigned Project Team ({roster.length})
+                </CardTitle>
+                <CardDescription>
+                  Created by {ownerName || "Admin"} on {formatIST(project.created_at)} IST
+                </CardDescription>
+              </div>
+              {canManageProjects && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/projects/${project.id}/edit`}>
+                    <Pencil className="h-3.5 w-3.5" />
+                    Manage Employees
+                  </Link>
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              {roster.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  No employees assigned to this project yet.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {roster.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/60 p-3"
+                    >
+                      <Avatar className="h-9 w-9 shrink-0">
+                        <AvatarFallback className="text-xs font-bold">
+                          {getInitials(m.full_name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {m.full_name}
+                          </p>
+                          {m.employee_code && (
+                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
+                              {m.employee_code}
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {m.email}
+                        </p>
+                        {(m.designation || m.departmentName) && (
+                          <p className="truncate text-[11px] text-muted-foreground/90">
+                            {[m.designation, m.departmentName].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Overview Split: Milestones + Upcoming Deadlines */}
           <div className="grid gap-6 lg:grid-cols-2">
@@ -1987,45 +2073,77 @@ export function ProjectDetailClient({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <div>
-                <CardTitle className="text-base">Assigned Team &amp; Roster</CardTitle>
+                <CardTitle className="text-base">
+                  Assigned Employees ({roster.length})
+                </CardTitle>
                 <CardDescription>
-                  {team ? `Workspace: ${team.name}` : "No team assigned yet."}
+                  {team
+                    ? `Team Workspace: ${team.name} · Created by ${ownerName || "Admin"}`
+                    : `Employees assigned to this project · Created by ${ownerName || "Admin"}`}
                 </CardDescription>
               </div>
-              {team && (
-                <Button asChild size="sm" variant="outline">
-                  <Link href={`/team/${team.id}`}>Open Team Workspace</Link>
-                </Button>
-              )}
+              <div className="flex items-center gap-2">
+                {canManageProjects && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/projects/${project.id}/edit`}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit Team
+                    </Link>
+                  </Button>
+                )}
+                {team && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/team/${team.id}`}>Open Team Workspace</Link>
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               {roster.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                  No team members assigned to this project&apos;s team yet.
+                  No employees assigned to this project yet.
                 </p>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {roster.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5"
+                      className="flex items-start gap-3 rounded-2xl border border-border/80 bg-card p-3.5"
                     >
-                      <Avatar className="h-10 w-10">
+                      <Avatar className="h-10 w-10 shrink-0">
                         <AvatarFallback>{getInitials(m.full_name)}</AvatarFallback>
                       </Avatar>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-semibold">{m.full_name}</p>
-                          <Badge variant={m.teamRole === "leader" ? "orange" : "secondary"} className="capitalize text-[10px]">
+                          <Badge
+                            variant={m.teamRole === "leader" ? "orange" : "secondary"}
+                            className="capitalize text-[10px]"
+                          >
                             {m.teamRole}
                           </Badge>
                         </div>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {m.designation || m.email}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-medium text-blue-600 dark:text-sky-400">
-                          {m.openTaskCount} active task{m.openTaskCount === 1 ? "" : "s"}
-                        </p>
+                        {m.employee_code && (
+                          <p className="font-mono text-[10px] font-semibold text-muted-foreground">
+                            {m.employee_code}
+                          </p>
+                        )}
+                        <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                        {(m.designation || m.departmentName) && (
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[m.designation, m.departmentName].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                        <div className="flex items-center justify-between pt-1 text-[11px]">
+                          <span className="font-medium text-blue-600 dark:text-sky-400">
+                            {m.openTaskCount} active task{m.openTaskCount === 1 ? "" : "s"}
+                          </span>
+                          {m.assignedAt && (
+                            <span className="text-muted-foreground">
+                              Assigned {formatISTDate(m.assignedAt)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
