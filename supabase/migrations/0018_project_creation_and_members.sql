@@ -15,6 +15,8 @@ set created_by = owner_id
 where created_by is null and owner_id is not null;
 
 create index if not exists idx_projects_created_by on public.projects(created_by);
+create index if not exists idx_projects_team_id on public.projects(team_id);
+create index if not exists idx_team_members_user_id on public.team_members(user_id);
 
 -- Enforce end date >= start date on new/updated projects (NOT VALID preserves any legacy rows)
 alter table public.projects
@@ -24,7 +26,7 @@ alter table public.projects
   add constraint chk_project_date_order
   check (start_date is null or due_date is null or due_date >= start_date) not valid;
 
--- 2. Enhance existing public.project_members with assigned_at & helpful index
+-- 2. Enhance existing public.project_members with assigned_at & helpful indexes
 alter table public.project_members
   add column if not exists assigned_at timestamptz not null default timezone('utc', now());
 
@@ -35,13 +37,16 @@ where assigned_at is null;
 comment on table public.project_members is
   'Relational join table connecting projects and assigned employees (profiles). Ready for Phase 2 automatic project group chat creation via chat_conversations.project_id.';
 
--- 3. Access Control Helper: Admins see all projects; employees see projects they belong to
-create or replace function public.can_access_project(p_project_id uuid)
+-- 3. Private schema RLS Access Helper (not exposed via Data API / PostgREST)
+create schema if not exists private;
+grant usage on schema private to authenticated;
+
+create or replace function private.can_access_project(p_project_id uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select exists (
     select 1
@@ -49,18 +54,18 @@ as $$
     where p.id = p_project_id
       and p.deleted_at is null
       and (
-        public.is_admin_or_above()
-        or p.created_by = auth.uid()
-        or p.owner_id = auth.uid()
+        (select public.is_admin_or_above())
+        or p.created_by = (select auth.uid())
+        or p.owner_id = (select auth.uid())
         or exists (
           select 1 from public.project_members pm
-          where pm.project_id = p.id and pm.user_id = auth.uid()
+          where pm.project_id = p.id and pm.user_id = (select auth.uid())
         )
         or (
           p.team_id is not null
           and exists (
             select 1 from public.team_members tm
-            where tm.team_id = p.team_id and tm.user_id = auth.uid()
+            where tm.team_id = p.team_id and tm.user_id = (select auth.uid())
           )
         )
         or exists (
@@ -68,11 +73,11 @@ as $$
           where t.project_id = p.id
             and t.deleted_at is null
             and (
-              t.created_by = auth.uid()
-              or t.primary_assignee_id = auth.uid()
+              t.created_by = (select auth.uid())
+              or t.primary_assignee_id = (select auth.uid())
               or exists (
                 select 1 from public.task_assignees ta
-                where ta.task_id = t.id and ta.user_id = auth.uid()
+                where ta.task_id = t.id and ta.user_id = (select auth.uid())
               )
             )
         )
@@ -80,41 +85,107 @@ as $$
   );
 $$;
 
-revoke execute on function public.can_access_project(uuid) from public, anon;
-grant execute on function public.can_access_project(uuid) to authenticated;
+revoke all on function private.can_access_project(uuid) from public, anon;
+grant execute on function private.can_access_project(uuid) to authenticated;
 
--- 4. Tighten RLS policies on projects and project_members
+create or replace function private.is_project_assigned_user(
+  p_project_id uuid,
+  p_team_id uuid default null
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    exists (
+      select 1 from public.project_members pm
+      where pm.project_id = p_project_id
+        and pm.user_id = (select auth.uid())
+    )
+    or (
+      p_team_id is not null
+      and exists (
+        select 1 from public.team_members tm
+        where tm.team_id = p_team_id
+          and tm.user_id = (select auth.uid())
+      )
+    )
+    or exists (
+      select 1 from public.tasks t
+      where t.project_id = p_project_id
+        and t.deleted_at is null
+        and (
+          t.created_by = (select auth.uid())
+          or t.primary_assignee_id = (select auth.uid())
+          or exists (
+            select 1 from public.task_assignees ta
+            where ta.task_id = t.id and ta.user_id = (select auth.uid())
+          )
+        )
+    );
+$$;
+
+revoke all on function private.is_project_assigned_user(uuid, uuid) from public, anon;
+grant execute on function private.is_project_assigned_user(uuid, uuid) to authenticated;
+
+-- 4. Tighten RLS policies on projects and project_members (explicit per-operation policies)
 drop policy if exists "Authenticated users can read projects" on public.projects;
+drop policy if exists "Authorized users can read permitted projects" on public.projects;
 create policy "Authorized users can read permitted projects"
   on public.projects for select to authenticated
-  using (public.can_access_project(id));
+  using (
+    deleted_at is null
+    and (
+      (select public.is_admin_or_above())
+      or created_by = (select auth.uid())
+      or owner_id = (select auth.uid())
+      or private.is_project_assigned_user(id, team_id)
+    )
+  );
 
 drop policy if exists "Managers can create and update projects" on public.projects;
+drop policy if exists "Admins can create projects" on public.projects;
 create policy "Admins can create projects"
   on public.projects for insert to authenticated
   with check (
-    public.is_admin_or_above()
-    and (created_by is null or created_by = auth.uid())
+    (select public.is_admin_or_above())
+    and (created_by is null or created_by = (select auth.uid()))
   );
 
 drop policy if exists "Managers can edit projects" on public.projects;
+drop policy if exists "Admins can edit projects" on public.projects;
 create policy "Admins can edit projects"
   on public.projects for update to authenticated
-  using (public.is_admin_or_above())
-  with check (public.is_admin_or_above());
+  using ((select public.is_admin_or_above()))
+  with check ((select public.is_admin_or_above()));
 
 drop policy if exists "Authenticated users read project members" on public.project_members;
+drop policy if exists "Permitted users read project members" on public.project_members;
 create policy "Permitted users read project members"
   on public.project_members for select to authenticated
-  using (public.can_access_project(project_id));
+  using (private.can_access_project(project_id));
 
 drop policy if exists "Managers manage project members" on public.project_members;
-create policy "Admins manage project members"
-  on public.project_members for all to authenticated
-  using (public.is_admin_or_above())
-  with check (public.is_admin_or_above());
+drop policy if exists "Admins manage project members" on public.project_members;
+drop policy if exists "Admins insert project members" on public.project_members;
+create policy "Admins insert project members"
+  on public.project_members for insert to authenticated
+  with check ((select public.is_admin_or_above()));
 
--- 5. Atomic Transactional Project Creation RPC
+drop policy if exists "Admins update project members" on public.project_members;
+create policy "Admins update project members"
+  on public.project_members for update to authenticated
+  using ((select public.is_admin_or_above()))
+  with check ((select public.is_admin_or_above()));
+
+drop policy if exists "Admins delete project members" on public.project_members;
+create policy "Admins delete project members"
+  on public.project_members for delete to authenticated
+  using ((select public.is_admin_or_above()));
+
+-- 5. Atomic Transactional Project Creation RPC (SECURITY INVOKER — obeys RLS natively)
 create or replace function public.create_project_with_members(
   p_code text,
   p_name text,
@@ -130,7 +201,7 @@ create or replace function public.create_project_with_members(
 )
 returns uuid
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $$
 declare
@@ -265,7 +336,7 @@ $$;
 revoke execute on function public.create_project_with_members(text, text, text, text, public.project_status, text, uuid, uuid, date, date, uuid[]) from public, anon;
 grant execute on function public.create_project_with_members(text, text, text, text, public.project_status, text, uuid, uuid, date, date, uuid[]) to authenticated;
 
--- 6. Atomic Transactional Project Update + Employee Sync RPC
+-- 6. Atomic Transactional Project Update + Employee Sync RPC (SECURITY INVOKER)
 create or replace function public.update_project_with_members(
   p_project_id uuid,
   p_name text,
@@ -280,7 +351,7 @@ create or replace function public.update_project_with_members(
 )
 returns uuid
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $$
 declare

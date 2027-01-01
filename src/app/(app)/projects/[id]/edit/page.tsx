@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireAuthContext } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { formatEmployeeShortId } from "@/lib/validation/projects";
+import { formatEmployeeShortId, isEligibleProjectEmployeeRole } from "@/lib/validation/projects";
 import type {
   Department,
   Profile,
@@ -75,7 +75,10 @@ export default async function EditProjectPage({
 
   const memberIds = Array.from(
     new Set(((membersRes.data ?? []) as { user_id: string }[]).map((m) => m.user_id))
-  );
+  ).filter((uid) => {
+    const prof = profileMap.get(uid);
+    return prof ? isEligibleProjectEmployeeRole(prof.role) : false;
+  });
 
   const selectedEmployeeDetails = memberIds
     .map((uid) => profileMap.get(uid))
