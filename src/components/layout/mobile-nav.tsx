@@ -154,6 +154,7 @@ export function MobileNav({
               activeModuleHref={activeModule?.href}
               pathname={pathname}
               unreadCount={unreadCount}
+              disableTooltips={true}
               onSectionClick={handleSectionClick}
               onNavigate={handleNavigate}
             />

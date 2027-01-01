@@ -38,34 +38,42 @@ interface SidebarSectionNavProps {
   sections: WorkspaceSection[];
   expanded: boolean;
   openSectionId: WorkspaceSection["id"] | null;
+  hoveredSectionId?: WorkspaceSection["id"] | null;
   activeSectionId: WorkspaceSection["id"] | null;
   activeModuleHref: string | undefined;
   pathname: string;
   unreadCount: number;
-  onSectionClick: (sectionId: WorkspaceSection["id"]) => void;
+  disableTooltips?: boolean;
+  onSectionHover?: (sectionId: WorkspaceSection["id"]) => void;
+  onSectionClick: (
+    sectionId: WorkspaceSection["id"],
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => void;
   onNavigate?: () => void;
 }
 
 function SidebarTooltip({
   label,
-  enabled,
+  active,
+  disabled = false,
   children,
 }: {
   label: string;
-  enabled: boolean;
+  active: boolean;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
-  if (!enabled) {
+  if (disabled) {
     return <>{children}</>;
   }
 
   return (
-    <Tooltip>
+    <Tooltip open={active ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent
         side="right"
         sideOffset={10}
-        className="border-slate-700/80 bg-[#181E29] px-2.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg"
+        className="pointer-events-none border-slate-700/80 bg-[#181E29] px-2.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg"
       >
         {label}
       </TooltipContent>
@@ -91,10 +99,13 @@ export function SidebarSectionNav({
   sections,
   expanded,
   openSectionId,
+  hoveredSectionId,
   activeSectionId,
   activeModuleHref,
   pathname,
   unreadCount,
+  disableTooltips = false,
+  onSectionHover,
   onSectionClick,
   onNavigate,
 }: SidebarSectionNavProps) {
@@ -102,22 +113,33 @@ export function SidebarSectionNav({
     <div className="space-y-1.5">
       {sections.map((section) => {
         const isActiveParent = activeSectionId === section.id;
+        const isHovered = expanded && hoveredSectionId === section.id;
         const isSubmenuOpen = expanded && openSectionId === section.id;
 
         return (
-          <div key={section.id} className="space-y-1">
-            <SidebarTooltip label={section.title} enabled={!expanded}>
+          <div
+            key={section.id}
+            onMouseEnter={onSectionHover ? () => onSectionHover(section.id) : undefined}
+            className="space-y-1"
+          >
+            <SidebarTooltip
+              label={section.title}
+              active={!expanded}
+              disabled={disableTooltips}
+            >
               <button
                 type="button"
-                onClick={() => onSectionClick(section.id)}
+                onClick={(event) => onSectionClick(section.id, event)}
                 aria-expanded={isSubmenuOpen}
                 aria-label={section.title}
                 className={cn(
                   "group relative flex h-10 w-full items-center rounded-lg text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70",
                   isActiveParent
-                    ? "bg-indigo-500/18 text-white ring-1 ring-inset ring-indigo-400/30"
-                    : isSubmenuOpen
-                      ? "bg-white/[0.06] text-slate-100"
+                    ? isHovered || isSubmenuOpen
+                      ? "bg-indigo-500/24 text-white ring-1 ring-inset ring-indigo-400/45"
+                      : "bg-indigo-500/18 text-white ring-1 ring-inset ring-indigo-400/30"
+                    : isHovered || isSubmenuOpen
+                      ? "bg-white/[0.09] text-white ring-1 ring-inset ring-white/15"
                       : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                 )}
               >
@@ -137,12 +159,14 @@ export function SidebarSectionNav({
                   <ModuleIcon
                     name={section.icon}
                     className={cn(
-                      "h-[18px] w-[18px] transition-colors",
+                      "h-[18px] w-[18px] transition-colors duration-150",
                       isActiveParent
                         ? section.accent === "orange"
                           ? "text-[#FF5800]"
                           : "text-indigo-300"
-                        : "text-slate-400 group-hover:text-slate-100"
+                        : isHovered || isSubmenuOpen
+                          ? "text-white"
+                          : "text-slate-400 group-hover:text-slate-100"
                     )}
                   />
                 </span>
@@ -162,8 +186,8 @@ export function SidebarSectionNav({
                   <ChevronDown
                     aria-hidden="true"
                     className={cn(
-                      "ml-1.5 h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200",
-                      isSubmenuOpen && "rotate-180 text-slate-200"
+                      "ml-1.5 h-3.5 w-3.5 shrink-0 transition-transform duration-150",
+                      isSubmenuOpen ? "rotate-180 text-white" : "text-slate-400"
                     )}
                   />
                 </span>
@@ -246,9 +270,16 @@ export function Sidebar({
 }: SidebarProps) {
   const asideRef = React.useRef<HTMLElement>(null);
   const leaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTouchTimeRef = React.useRef<number>(0);
 
   const [hoverExpanded, setHoverExpanded] = React.useState(false);
   const [clickExpanded, setClickExpanded] = React.useState(false);
+  const [hoveredSectionId, setHoveredSectionId] = React.useState<
+    WorkspaceSection["id"] | null
+  >(null);
+  const [manualOpenSectionId, setManualOpenSectionId] = React.useState<
+    WorkspaceSection["id"] | null
+  >(null);
 
   const sections = React.useMemo(
     () => getWorkspaceSectionsForRole(profile.role),
@@ -265,16 +296,11 @@ export function Sidebar({
     [sections]
   );
 
-  const [openSectionId, setOpenSectionId] = React.useState<
-    WorkspaceSection["id"] | null
-  >(activeSectionId);
-
-  // Sync default open section whenever route changes so only the active
-  // module's category stays open by default.
+  // Close tablet/keyboard click-expanded drawer state on route change
   React.useEffect(() => {
-    setOpenSectionId(activeSectionId);
     setClickExpanded(false);
-  }, [activeSectionId, pathname]);
+    setManualOpenSectionId(null);
+  }, [pathname]);
 
   // Clear pending hover leave timer on unmount
   React.useEffect(() => {
@@ -294,12 +320,14 @@ export function Sidebar({
         !asideRef.current.contains(event.target)
       ) {
         setClickExpanded(false);
+        setManualOpenSectionId(null);
       }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setClickExpanded(false);
+        setManualOpenSectionId(null);
       }
     }
 
@@ -313,47 +341,90 @@ export function Sidebar({
 
   const expanded = pinned || hoverExpanded || clickExpanded;
   const isOverlayFloating = expanded && !pinned;
+  const openSectionId =
+    hoveredSectionId ?? (clickExpanded ? manualOpenSectionId : null);
 
-  function canHoverExpandDesktop(): boolean {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia("(min-width: 1024px) and (hover: hover)").matches;
+  function isRecentTouch(): boolean {
+    return Date.now() - lastTouchTimeRef.current < 700;
   }
 
-  function handleMouseEnter() {
-    if (!canHoverExpandDesktop()) return;
+  function clearLeaveTimer() {
     if (leaveTimerRef.current) {
       clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
     }
+  }
+
+  function handleTouchStart() {
+    lastTouchTimeRef.current = Date.now();
+  }
+
+  function handleMouseEnter() {
+    if (isRecentTouch()) return;
+    clearLeaveTimer();
     setHoverExpanded(true);
   }
 
-  function handleMouseLeave() {
-    if (pinned) return;
-    if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
-    leaveTimerRef.current = setTimeout(() => {
-      setHoverExpanded(false);
-    }, 110);
+  function handleSectionHover(sectionId: WorkspaceSection["id"]) {
+    if (isRecentTouch()) return;
+    clearLeaveTimer();
+    setHoverExpanded(true);
+    setHoveredSectionId(sectionId);
+    setManualOpenSectionId(null);
   }
 
-  function handleSectionClick(sectionId: WorkspaceSection["id"]) {
-    if (!expanded) {
-      setClickExpanded(true);
-      setOpenSectionId(sectionId);
+  function handleMouseLeave() {
+    clearLeaveTimer();
+    leaveTimerRef.current = setTimeout(() => {
+      setHoveredSectionId(null);
+      setManualOpenSectionId(null);
+      setClickExpanded(false);
+      if (!pinned) {
+        setHoverExpanded(false);
+      }
+    }, 60);
+  }
+
+  function handleSectionClick(
+    sectionId: WorkspaceSection["id"],
+    event: React.MouseEvent<HTMLButtonElement>
+  ) {
+    const isKeyboardActivation = event.detail === 0;
+    const isTouchTap = isRecentTouch();
+
+    // Desktop mouse hover already opens hovered sections automatically without
+    // requiring clicks; avoid collapsing the hovered submenu if the user clicks
+    // a section label by habit.
+    if (!isKeyboardActivation && !isTouchTap) {
+      clearLeaveTimer();
+      setHoverExpanded(true);
+      setHoveredSectionId(sectionId);
       return;
     }
-    setOpenSectionId((prev) => (prev === sectionId ? null : sectionId));
+
+    if (!expanded) {
+      setClickExpanded(true);
+      setManualOpenSectionId(sectionId);
+      return;
+    }
+
+    setManualOpenSectionId((prev) => (prev === sectionId ? null : sectionId));
+    if (!clickExpanded && pinned) {
+      setClickExpanded(true);
+    }
   }
 
   function handleNavigate() {
     setClickExpanded(false);
+    setManualOpenSectionId(null);
   }
 
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider delayDuration={180}>
       <aside
         ref={asideRef}
         aria-label="Primary Sidebar Navigation"
+        onTouchStart={handleTouchStart}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className={cn(
@@ -433,7 +504,7 @@ export function Sidebar({
           className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 py-3"
         >
           {/* Compact Workspace Home Shortcut */}
-          <SidebarTooltip label="Workspace" enabled={!expanded}>
+          <SidebarTooltip label="Workspace" active={!expanded}>
             <Link
               href="/workspace"
               onClick={handleNavigate}
@@ -485,10 +556,12 @@ export function Sidebar({
             sections={sections}
             expanded={expanded}
             openSectionId={openSectionId}
+            hoveredSectionId={hoveredSectionId}
             activeSectionId={activeSectionId}
             activeModuleHref={activeModule?.href}
             pathname={pathname}
             unreadCount={unreadCount}
+            onSectionHover={handleSectionHover}
             onSectionClick={handleSectionClick}
             onNavigate={handleNavigate}
           />
@@ -497,7 +570,7 @@ export function Sidebar({
         {/* Bottom Settings Shortcut & Expanded Profile Role Hint */}
         <div className="shrink-0 border-t border-slate-800/80 px-3 py-2.5">
           {canAccessSettings && (
-            <SidebarTooltip label="Settings" enabled={!expanded}>
+            <SidebarTooltip label="Settings" active={!expanded}>
               <Link
                 href="/settings"
                 onClick={handleNavigate}
