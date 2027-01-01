@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   Ban,
   CalendarClock,
@@ -41,7 +40,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label, Textarea } from "@/components/ui/input";
-import { EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
 import { ScheduleMeetingDialog } from "@/components/meetings/schedule-meeting-dialog";
 
@@ -193,35 +191,28 @@ export function MeetingsClient({
 
       {/* Quick Generator Launchers (No API Needed) */}
       {canManageMeetings && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          {(["gmeet", "zoom", "teams"] as const).map((key, idx) => {
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(["gmeet", "zoom", "teams"] as const).map((key) => {
             const meta = MEETING_GENERATORS[key];
             return (
-              <motion.div
-                key={key}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: idx * 0.05, ease: EASE_STANDARD }}
-              >
-                <Card className="relative overflow-hidden transition-shadow hover:shadow-card">
-                  <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: meta.color }} />
-                  <CardContent className="flex items-center justify-between gap-3 p-4 pt-5">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-foreground">{meta.label}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        Open site → copy link → paste in Schedule
-                      </p>
-                    </div>
-                    {meta.generateUrl && (
-                      <Button asChild size="sm" variant="outline" className="shrink-0">
-                        <a href={meta.generateUrl} target="_blank" rel="noreferrer">
-                          Generate <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
-              </motion.div>
+              <Card key={key} className="relative overflow-hidden transition-colors hover:border-indigo-500/40">
+                <span className="absolute inset-x-0 top-0 h-[2.5px]" style={{ backgroundColor: meta.color }} />
+                <CardContent className="flex items-center justify-between gap-3 p-4 pt-5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{meta.label}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      Open site → copy link → paste in Schedule
+                    </p>
+                  </div>
+                  {meta.generateUrl && (
+                    <Button asChild size="sm" variant="outline" className="shrink-0">
+                      <a href={meta.generateUrl} target="_blank" rel="noreferrer">
+                        Generate <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
             );
           })}
         </div>
@@ -305,8 +296,8 @@ export function MeetingsClient({
           }
         />
       ) : viewMode === "card" ? (
-        <div className="grid gap-5 md:grid-cols-2">
-          {visibleMeetings.map((meeting, idx) => {
+        <div className="grid gap-4 md:grid-cols-2">
+          {visibleMeetings.map((meeting) => {
             const pMeta = MEETING_GENERATORS[meeting.provider];
             const meetingId = extractMeetingId(
               meeting.meeting_url,
@@ -317,18 +308,13 @@ export function MeetingsClient({
             const isCompleted = meeting.status === "completed";
 
             return (
-              <motion.div
+              <Card
                 key={meeting.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: Math.min(idx * 0.04, 0.25), ease: EASE_STANDARD }}
+                className={cn(
+                  "group relative flex h-full flex-col overflow-hidden transition-colors hover:border-indigo-500/40",
+                  isCancelled && "opacity-80"
+                )}
               >
-                <Card
-                  className={cn(
-                    "group relative flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated",
-                    isCancelled && "opacity-85"
-                  )}
-                >
                   <span
                     className="h-1.5 w-full"
                     style={{ backgroundColor: isCancelled ? "#DC2626" : pMeta.color }}
@@ -515,7 +501,6 @@ export function MeetingsClient({
                     </div>
                   </CardContent>
                 </Card>
-              </motion.div>
             );
           })}
         </div>

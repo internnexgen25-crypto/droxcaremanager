@@ -2,17 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  Calendar,
-  Plus,
-  Sparkles,
-  UserCheck,
-} from "lucide-react";
-import { useAccentTheme } from "@/components/providers/accent-theme-provider";
-import { AnimatedProgressRing, EASE_STANDARD } from "@/components/motion/motion-primitives";
+import { Calendar, FolderKanban, Kanban, ListTodo, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 interface DashboardHeroProps {
   firstName: string;
@@ -20,8 +13,14 @@ interface DashboardHeroProps {
   roleBadgeClass: string;
   departmentName?: string | null;
   dateLabel: string;
+  scopeDescription: string;
   completionRate: number;
   totalTasks: number;
+  openTasksCount: number;
+  dueTodayCount: number;
+  overdueCount: number;
+  assignedTodayCount: number;
+  canCreateTasks: boolean;
   canCreateProjects: boolean;
 }
 
@@ -47,11 +46,16 @@ export function DashboardHero({
   roleBadgeClass,
   departmentName,
   dateLabel,
+  scopeDescription,
   completionRate,
   totalTasks,
+  openTasksCount,
+  dueTodayCount,
+  overdueCount,
+  assignedTodayCount,
+  canCreateTasks,
   canCreateProjects,
 }: DashboardHeroProps) {
-  const { preset } = useAccentTheme();
   const [greeting, setGreeting] = React.useState("Welcome back");
 
   React.useEffect(() => {
@@ -59,135 +63,101 @@ export function DashboardHero({
   }, []);
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.42, ease: EASE_STANDARD }}
-      className="relative overflow-hidden rounded-3xl border border-white/10 p-6 text-white shadow-elevated sm:p-8"
-      style={{
-        background: `linear-gradient(125deg, #060913 0%, #0D1528 52%, ${preset.primary}44 100%)`,
-      }}
+    <section
+      aria-label="Workspace overview header"
+      className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5"
     >
-      {/* Subtle futuristic dot grid overlay */}
-      <div
-        aria-hidden="true"
-        className="enterprise-grid-pattern pointer-events-none absolute inset-0 opacity-25"
-      />
-
-      {/* Ambient electric glow orbs (GPU transform/opacity only) */}
-      <motion.div
-        aria-hidden="true"
-        animate={{ scale: [1, 1.14, 1], opacity: [0.35, 0.55, 0.35] }}
-        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-        className="pointer-events-none absolute -right-14 -top-20 h-72 w-72 rounded-full blur-3xl"
-        style={{ background: preset.gradient }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-500/15 blur-3xl"
-      />
-
-      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-3">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-              <Sparkles className="h-3 w-3" style={{ color: preset.secondary }} />
-              Droxcare Command Center
-            </span>
+            <h1 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              {greeting}, {firstName}
+            </h1>
             <span
               className={cn(
-                "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium",
                 roleBadgeClass
               )}
             >
               {roleLabel}
             </span>
+            {departmentName && (
+              <Badge variant="secondary" className="text-[11px]">
+                {departmentName}
+              </Badge>
+            )}
           </div>
 
-          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-            {greeting},{" "}
-            <span
-              className="bg-clip-text text-transparent"
-              style={{ backgroundImage: preset.gradient }}
-            >
-              {firstName}
-            </span>
-          </h1>
-          <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-            {departmentName ? `${departmentName} · ` : ""}
-            {dateLabel} (IST)
-            {totalTasks > 0
-              ? ` · ${completionRate}% overall completion across ${totalTasks} tracked deliverables`
-              : " · Enterprise workspace primed for real-time execution"}
+          <p className="text-xs text-muted-foreground sm:text-[13px]">
+            {dateLabel} (IST) · {scopeDescription}
           </p>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
-            <Link
-              href="/my-workspace"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/15"
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs">
+            <span className="font-medium text-foreground tabular-nums">
+              {openTasksCount} open tasks
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {assignedTodayCount} assigned today
+            </span>
+            <span
+              className={cn(
+                "tabular-nums",
+                dueTodayCount > 0 ? "font-medium text-[#FF5800]" : "text-muted-foreground"
+              )}
             >
-              <UserCheck className="h-4 w-4" style={{ color: preset.secondary }} />
-              My Workspace
-            </Link>
-            <Link
-              href="/calendar"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/15"
-            >
-              <Calendar className="h-4 w-4" style={{ color: preset.secondary }} />
-              Timeline
-            </Link>
-            {canCreateProjects && (
+              {dueTodayCount} due today
+            </span>
+            {overdueCount > 0 && (
               <Link
-                href="/meetings"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white/15"
+                href="/deadlines"
+                className="font-medium text-rose-600 hover:underline dark:text-rose-400 tabular-nums"
               >
-                <Plus className="h-4 w-4" style={{ color: preset.secondary }} />
-                Meeting
+                {overdueCount} overdue
               </Link>
             )}
-            <Link
-              href="/tasks"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:brightness-110"
-              style={{ background: preset.gradient }}
-            >
-              Open Tasks
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            <span className="text-muted-foreground tabular-nums">
+              {completionRate}% completion ({totalTasks} total)
+            </span>
           </div>
         </div>
 
-        {/* Live Telemetry Progress Ring */}
-        <div className="hidden shrink-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-4 backdrop-blur-md shadow-inner sm:inline-flex">
-          <AnimatedProgressRing
-            value={completionRate}
-            size={98}
-            strokeWidth={8}
-            colorFrom={preset.primary}
-            colorTo={preset.secondary}
-            label={`${completionRate}%`}
-            sublabel="Health"
-            className="[&_span]:text-white [&_span+span]:text-slate-300"
-          />
-          <div className="space-y-1 text-xs">
-            <p className="font-bold text-white">Portfolio Velocity</p>
-            <p className="text-slate-300">{totalTasks} active deliverables</p>
-            <Link
-              href="/reports"
-              className="inline-flex items-center gap-1 font-semibold hover:underline"
-              style={{ color: preset.secondary }}
-            >
-              Deep Analytics <ArrowRight className="h-3 w-3" />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/tasks?scope=assigned_to_me">
+              <ListTodo className="h-3.5 w-3.5" />
+              My Tasks
             </Link>
-          </div>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/kanban">
+              <Kanban className="h-3.5 w-3.5" />
+              Kanban
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+            <Link href="/calendar">
+              <Calendar className="h-3.5 w-3.5" />
+              Calendar
+            </Link>
+          </Button>
+          {canCreateProjects && (
+            <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+              <Link href="/projects/new">
+                <FolderKanban className="h-3.5 w-3.5" />
+                New Project
+              </Link>
+            </Button>
+          )}
+          {canCreateTasks && (
+            <Button size="sm" asChild>
+              <Link href="/tasks?new=1">
+                <Plus className="h-3.5 w-3.5" />
+                Create / Assign Task
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
-
-      {/* Animated Flowing Accent Line */}
-      <div
-        aria-hidden="true"
-        className="drox-animated-gradient pointer-events-none absolute inset-x-0 bottom-0 h-[3px]"
-      />
-    </motion.section>
+    </section>
   );
 }

@@ -56,12 +56,20 @@ export async function createTaskAction(
     ? requestedAssignee
     : requestedAssignee ?? ctx.userId;
 
+  const baseDescription = parsed.data.description?.trim() || "";
+  const extraNotes = parsed.data.additionalInstructions?.trim() || "";
+  const combinedDescription = extraNotes
+    ? baseDescription
+      ? `${baseDescription}\n\nAdditional Instructions:\n${extraNotes}`
+      : `Additional Instructions:\n${extraNotes}`
+    : baseDescription || null;
+
   const { data: created, error } = await supabase
     .from("tasks")
     .insert({
       task_code: "",
       title: parsed.data.title,
-      description: parsed.data.description || null,
+      description: combinedDescription,
       project_id: parsed.data.projectId || null,
       category_id: parsed.data.categoryId || null,
       parent_task_id: parsed.data.parentTaskId || null,
@@ -762,4 +770,83 @@ export async function submitTaskDailyProgressAction(
         ? `Logged 100% progress and marked ${task.task_code} Completed.`
         : `Everyday progress saved (${parsed.data.progressPercent}%).`,
   };
+}
+
+export async function recordTaskAttachmentAction(input: {
+  taskId: string;
+  fileName: string;
+  filePath: string;
+  fileSize: number;
+  mimeType?: string | null;
+}): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase is not configured." };
+
+  const ctx = await getSessionContext();
+  if (!ctx || !ctx.profile.is_active) {
+    return { ok: false, message: "Authentication required." };
+  }
+
+  if (!input.filePath.startsWith(`${input.taskId}/`)) {
+    return { ok: false, message: "Invalid task attachment path." };
+  }
+
+  if (input.fileSize < 0 || input.fileSize > 26_214_400) {
+    return { ok: false, message: "File exceeds the 25 MB upload limit." };
+  }
+
+  const { error } = await supabase.from("task_attachments").insert({
+    task_id: input.taskId,
+    uploaded_by: ctx.userId,
+    file_name: input.fileName.trim().slice(0, 240),
+    file_path: input.filePath,
+    file_size: input.fileSize,
+    mime_type: input.mimeType || null,
+    storage_bucket: "task-attachments",
+  });
+
+  if (error) {
+    return { ok: false, message: error.message || "Failed to save attachment metadata." };
+  }
+
+  await supabase.from("task_activity_logs").insert({
+    task_id: input.taskId,
+    actor_id: ctx.userId,
+    action: "attachment_uploaded",
+    field_name: "attachment",
+    new_value: input.fileName.trim().slice(0, 120),
+  });
+
+  revalidatePath(`/tasks/${input.taskId}`);
+  revalidatePath("/tasks");
+  return { ok: true, message: "Attachment saved." };
+}
+
+export async function deleteTaskAttachmentAction(
+  attachmentId: string,
+  taskId: string,
+  filePath: string
+): Promise<ActionResult> {
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Supabase is not configured." };
+
+  const ctx = await getSessionContext();
+  if (!ctx || !ctx.profile.is_active) {
+    return { ok: false, message: "Authentication required." };
+  }
+
+  await supabase.storage.from("task-attachments").remove([filePath]);
+  const { error } = await supabase
+    .from("task_attachments")
+    .delete()
+    .eq("id", attachmentId)
+    .eq("task_id", taskId);
+
+  if (error) {
+    return { ok: false, message: error.message || "Unable to remove attachment." };
+  }
+
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/tasks");
+  return { ok: true, message: "Attachment removed." };
 }

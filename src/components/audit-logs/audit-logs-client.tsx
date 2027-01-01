@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
 import {
   Activity,
   Calendar,
@@ -31,7 +30,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
 
 export interface AuditLogRow extends Omit<AuditLog, "actor"> {
@@ -233,86 +231,66 @@ export function AuditLogsClient({
       />
 
       {/* Executive Telemetry KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: EASE_STANDARD }}>
-          <Card className="relative overflow-hidden">
-            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FF5800] to-[#FFAC80]" />
-            <CardContent className="flex items-center justify-between p-4 pt-5">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Governance Events
-                </p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
-                  {auditLogs.length}
-                </p>
-                <p className="text-[11px] text-muted-foreground">Recorded in audit_logs</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF2EA] text-[#FF5800] dark:bg-[#FF5800]/20">
-                <ScrollText className="h-5 w-5" />
-              </span>
-            </CardContent>
-          </Card>
-        </motion.div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Governance Events</p>
+              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-foreground">
+                {auditLogs.length}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Recorded in audit_logs</p>
+            </div>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FFF2EA] text-[#FF5800] dark:bg-[#FF5800]/15">
+              <ScrollText className="h-4 w-4" />
+            </span>
+          </CardContent>
+        </Card>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.05, ease: EASE_STANDARD }}>
-          <Card className="relative overflow-hidden">
-            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-600 to-amber-500" />
-            <CardContent className="flex items-center justify-between p-4 pt-5">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Security &amp; Destructive
-                </p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
-                  {securitySensitiveCount}
-                </p>
-                <p className="text-[11px] text-muted-foreground">RBAC, cancellations, deletes</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
-                <ShieldAlert className="h-5 w-5" />
-              </span>
-            </CardContent>
-          </Card>
-        </motion.div>
+        <Card>
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Security &amp; Destructive</p>
+              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                {securitySensitiveCount}
+              </p>
+              <p className="text-[11px] text-muted-foreground">RBAC, cancellations, deletes</p>
+            </div>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+              <ShieldAlert className="h-4 w-4" />
+            </span>
+          </CardContent>
+        </Card>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.1, ease: EASE_STANDARD }}>
-          <Card className="relative overflow-hidden">
-            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-600 to-emerald-400" />
-            <CardContent className="flex items-center justify-between p-4 pt-5">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Unique Actors
-                </p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
-                  {uniqueActorsCount}
-                </p>
-                <p className="text-[11px] text-muted-foreground">Audited admin &amp; staff accounts</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/50 dark:text-teal-300">
-                <Users className="h-5 w-5" />
-              </span>
-            </CardContent>
-          </Card>
-        </motion.div>
+        <Card>
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Unique Actors</p>
+              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-foreground">
+                {uniqueActorsCount}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Audited admin &amp; staff accounts</p>
+            </div>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+              <Users className="h-4 w-4" />
+            </span>
+          </CardContent>
+        </Card>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.15, ease: EASE_STANDARD }}>
-          <Card className="relative overflow-hidden">
-            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 to-blue-400" />
-            <CardContent className="flex items-center justify-between p-4 pt-5">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Operational Trail
-                </p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
-                  {trailRows.length}
-                </p>
-                <p className="text-[11px] text-muted-foreground">Task &amp; project activity events</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">
-                <Activity className="h-5 w-5" />
-              </span>
-            </CardContent>
-          </Card>
-        </motion.div>
+        <Card>
+          <CardContent className="flex items-center justify-between p-4">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Operational Trail</p>
+              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-foreground">
+                {trailRows.length}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Task &amp; project activity events</p>
+            </div>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+              <Activity className="h-4 w-4" />
+            </span>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Filter Toolbar */}

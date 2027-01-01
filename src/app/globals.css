@@ -4,150 +4,165 @@
 
 @layer base {
   :root {
-    --background: 220 33% 97%;      /* Soft Porcelain #F5F7FC */
-    --foreground: 222 47% 9%;       /* Deep Navy Charcoal #0B1120 */
+    color-scheme: light;
+    --background: 220 20% 97%;      /* Clean Neutral Canvas #F7F8FA */
+    --foreground: 222 38% 12%;      /* Dark Slate Charcoal #131926 */
     --card: 0 0% 100%;              /* Crisp White Surface */
-    --card-foreground: 222 47% 9%;
+    --card-foreground: 222 38% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 9%;
-    --primary: 21 100% 50%;         /* Droxcare Orange Signal #FF5800 */
+    --popover-foreground: 222 38% 12%;
+    --primary: 21 100% 50%;         /* Selective Draxcare Orange #FF5800 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 26% 94%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 220 24% 94%;
-    --muted-foreground: 215 16% 42%;
-    --accent: 221 100% 96%;
-    --accent-foreground: 221 83% 45%;
-    --destructive: 0 78% 52%;
+    --secondary: 220 16% 94%;
+    --secondary-foreground: 222 35% 15%;
+    --muted: 220 16% 94%;
+    --muted-foreground: 215 16% 45%;
+    --accent: 239 84% 96%;          /* Soft Indigo Hover */
+    --accent-foreground: 239 67% 46%;
+    --destructive: 0 74% 50%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 22% 89%;
-    --input: 220 22% 86%;
-    --ring: 221 83% 53%;
-    --radius: 0.875rem;
+    --border: 220 13% 90%;          /* Subtle Neutral Hairline */
+    --input: 220 13% 86%;
+    --ring: 239 84% 62%;            /* Primary Indigo Focus Ring */
+    --radius: 0.625rem;
+
+    /* Draxcare + Linear Semantic Tokens */
     --drox-accent: #FF5800;
-    --drox-accent-2: #6366F1;
+    --drox-accent-2: #4F46E5;
     --drox-accent-soft: #FFF2EA;
-    --drox-accent-gradient: linear-gradient(135deg, #FF5800 0%, #7C3AED 55%, #2563EB 100%);
+    --drox-accent-gradient: linear-gradient(135deg, #FF5800 0%, #4F46E5 100%);
+    --status-completed: #10B981;
+    --status-pending: #F59E0B;
+    --status-in-progress: #3B82F6;
+    --status-overdue: #EF4444;
+    --status-review: #7C3AED;
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: rgba(100, 116, 139, 0.28);
   }
 
   .dark {
-    --background: 225 48% 5%;       /* Deep Futuristic Obsidian Navy #060913 */
-    --foreground: 210 40% 98%;      /* Luminous White */
-    --card: 222 44% 9%;             /* Elevated Navy Surface #0C1322 */
-    --card-foreground: 210 40% 98%;
-    --popover: 222 45% 11%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 21 100% 52%;
+    color-scheme: dark;
+    --background: 224 24% 6%;       /* Deep Charcoal Obsidian #0B0D12 */
+    --foreground: 210 20% 96%;      /* Crisp High-Contrast Off-White */
+    --card: 224 22% 9%;             /* Elevated Dark Panel #12151E */
+    --card-foreground: 210 20% 96%;
+    --popover: 224 22% 11%;
+    --popover-foreground: 210 20% 96%;
+    --primary: 21 100% 53%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 222 33% 14%;
-    --secondary-foreground: 210 40% 95%;
-    --muted: 222 32% 14%;
-    --muted-foreground: 215 24% 68%;
-    --accent: 225 45% 17%;
-    --accent-foreground: 199 89% 70%;
+    --secondary: 224 18% 14%;
+    --secondary-foreground: 210 20% 92%;
+    --muted: 224 18% 13%;
+    --muted-foreground: 218 11% 63%;
+    --accent: 239 36% 18%;
+    --accent-foreground: 224 100% 80%;
     --destructive: 0 70% 52%;
     --destructive-foreground: 0 0% 100%;
-    --border: 222 28% 17%;
-    --input: 222 28% 20%;
-    --ring: 217 91% 60%;
+    --border: 224 18% 17%;          /* Clean Dark Border */
+    --input: 224 18% 21%;
+    --ring: 239 84% 67%;
+    --scrollbar-thumb: rgba(148, 163, 184, 0.25);
   }
-}
 
-@layer base {
+  html {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
+  }
+
   * {
     @apply border-border;
   }
+
   body {
-    @apply bg-background text-foreground antialiased selection:bg-[#2563EB]/20 selection:text-foreground;
+    @apply bg-background text-foreground antialiased selection:bg-[#4F46E5]/15 selection:text-foreground;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Tasteful Enterprise Glassmorphism & Ambient Mesh */
-.enterprise-canvas-bg {
-  background-image:
-    radial-gradient(at 6% 3%, rgba(37, 99, 235, 0.065) 0px, transparent 42%),
-    radial-gradient(at 92% 6%, rgba(124, 58, 237, 0.06) 0px, transparent 38%),
-    radial-gradient(at 50% 100%, rgba(6, 182, 212, 0.04) 0px, transparent 45%);
+/* Accessible focus and error styling */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
-.dark .enterprise-canvas-bg {
-  background-image:
-    radial-gradient(at 8% 4%, rgba(37, 99, 235, 0.16) 0px, transparent 44%),
-    radial-gradient(at 90% 8%, rgba(124, 58, 237, 0.14) 0px, transparent 42%),
-    radial-gradient(at 50% 96%, rgba(6, 182, 212, 0.08) 0px, transparent 48%);
+/* Performance deferral for off-screen heavy sections */
+.deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 320px;
+}
+
+/* Clean Enterprise Canvas & Hairline Elevation */
+.enterprise-canvas-bg {
+  background-color: hsl(var(--background));
 }
 
 .glass-panel {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 .dark .glass-panel {
-  background: rgba(12, 19, 34, 0.90);
+  background: rgba(17, 21, 30, 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 .surface-elevated {
-  box-shadow:
-    0 1px 2px rgba(11, 17, 32, 0.04),
-    0 8px 24px rgba(11, 17, 32, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.70);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .dark .surface-elevated {
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.36),
-    0 16px 36px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* Modern Enterprise Table Polish */
+/* Linear/ClickUp Compact Data Table */
 .enterprise-table thead tr {
-  @apply border-b border-border/80 bg-muted/40 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground;
+  @apply border-b border-border bg-muted/50 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground;
 }
 .enterprise-table tbody tr {
-  @apply border-b border-border/60 transition-colors duration-150 hover:bg-accent/45 dark:hover:bg-slate-800/45;
+  @apply border-b border-border/70 transition-colors duration-100 hover:bg-muted/45 dark:hover:bg-muted/35;
 }
 
 /* Signature Droxcare chamfered corner geometry */
 .drox-chamfer {
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
 }
 
 .drox-chamfer-sm {
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
 }
 
-/* Subtle dot grid texture */
 .enterprise-grid-pattern {
-  background-image: radial-gradient(rgba(100, 116, 139, 0.16) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .dark .enterprise-grid-pattern {
-  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.10) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .drox-wedge-pattern {
   background-image:
-    linear-gradient(135deg, rgba(255, 88, 0, 0.10) 25%, transparent 25%),
-    linear-gradient(225deg, rgba(124, 58, 237, 0.08) 25%, transparent 25%);
-  background-size: 44px 44px;
+    linear-gradient(135deg, rgba(255, 88, 0, 0.07) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(79, 70, 229, 0.06) 25%, transparent 25%);
+  background-size: 40px 40px;
 }
 
 .drox-orange-surface {
-  background: linear-gradient(135deg, #FF5800 0%, #FF6B1A 52%, #E84F00 100%);
+  background: linear-gradient(135deg, #FF5800 0%, #EA580C 100%);
 }
 
 .drox-dark-surface {
-  background:
-    radial-gradient(circle at 18% 15%, rgba(37, 99, 235, 0.24), transparent 45%),
-    radial-gradient(circle at 86% 88%, rgba(124, 58, 237, 0.18), transparent 48%),
-    linear-gradient(160deg, #0D1424 0%, #070B14 100%);
+  background: linear-gradient(160deg, #12151E 0%, #0B0D12 100%);
 }
 
 @keyframes droxGradientFlow {
@@ -159,6 +174,15 @@
 @keyframes shimmerSweep {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
+}
+
+@keyframes droxFadeSlide {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.drox-enter {
+  animation: droxFadeSlide 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .drox-animated-gradient {
@@ -178,14 +202,14 @@
     rgba(255, 255, 255, 0.28) 50%,
     transparent 100%
   );
-  animation: shimmerSweep 1.6s infinite;
+  animation: shimmerSweep 1.5s infinite;
 }
 
 .dark .shimmer-overlay::after {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.06) 50%,
     transparent 100%
   );
 }
@@ -198,19 +222,11 @@
   border-color: var(--drox-accent);
 }
 
-/* Futuristic Luminous KPI Gradients */
-.drox-kpi-gradient-1 {
-  background: linear-gradient(135deg, #2563EB 0%, #4F46E5 55%, #7C3AED 100%);
-}
-.drox-kpi-gradient-2 {
-  background: linear-gradient(135deg, #7C3AED 0%, #A855F7 55%, #06B6D4 100%);
-}
-.drox-kpi-gradient-3 {
-  background: linear-gradient(135deg, #E11D48 0%, #F43F5E 55%, #FF5800 100%);
-}
-.drox-kpi-gradient-4 {
-  background: linear-gradient(135deg, #059669 0%, #0D9488 55%, #06B6D4 100%);
-}
+/* Legacy KPI helpers maintained cleanly */
+.drox-kpi-gradient-1 { background: linear-gradient(135deg, #4F46E5 0%, #3B82F6 100%); }
+.drox-kpi-gradient-2 { background: linear-gradient(135deg, #7C3AED 0%, #4F46E5 100%); }
+.drox-kpi-gradient-3 { background: linear-gradient(135deg, #E11D48 0%, #FF5800 100%); }
+.drox-kpi-gradient-4 { background: linear-gradient(135deg, #059669 0%, #0D9488 100%); }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -218,22 +234,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .drox-animated-gradient,
+  .drox-enter,
   .shimmer-overlay::after {
     animation: none;
   }
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.28);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.5);
+@supports not (scrollbar-color: auto) {
+  html {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }

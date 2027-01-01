@@ -1,13 +1,6 @@
 "use client";
 
 import * as React from "react";
-import {
-  animate,
-  AnimatePresence,
-  motion,
-  useInView,
-  type HTMLMotionProps,
-} from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export const EASE_STANDARD = [0.22, 1, 0.36, 1] as const;
@@ -19,44 +12,18 @@ export function PageTransition({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.14, ease: EASE_STANDARD }}
-      className={cn("w-full", className)}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={cn("drox-enter w-full", className)}>{children}</div>;
 }
 
 export function StaggerContainer({
   children,
   className,
-  staggerDelay = 0.025,
 }: {
   children: React.ReactNode;
   className?: string;
   staggerDelay?: number;
 }) {
-  return (
-    <motion.div
-      initial="hidden"
-      animate="visible"
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            staggerChildren: staggerDelay,
-          },
-        },
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }
 
 export function StaggerItem({
@@ -66,81 +33,45 @@ export function StaggerItem({
   children: React.ReactNode;
   className?: string;
 }) {
-  return (
-    <motion.div
-      variants={{
-        hidden: { opacity: 0, y: 6 },
-        visible: {
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.18, ease: EASE_STANDARD },
-        },
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }
 
 export const InteractiveCard = React.forwardRef<
   HTMLDivElement,
-  HTMLMotionProps<"div">
+  React.HTMLAttributes<HTMLDivElement>
 >(({ className, children, ...props }, ref) => (
-  <motion.div
+  <div
     ref={ref}
-    whileHover={{ y: -3, scale: 1.004 }}
-    whileTap={{ scale: 0.996 }}
-    transition={{ type: "spring", stiffness: 360, damping: 24 }}
     className={cn(
-      "rounded-2xl border border-border bg-card text-card-foreground surface-elevated transition-[box-shadow,border-color] duration-200 hover:shadow-elevated hover:border-[#2563EB]/40 dark:hover:border-[#38BDF8]/40",
+      "rounded-xl border border-border bg-card text-card-foreground surface-elevated transition-[box-shadow,border-color] duration-150 hover:border-indigo-500/40",
       className
     )}
     {...props}
   >
     {children}
-  </motion.div>
+  </div>
 ));
 InteractiveCard.displayName = "InteractiveCard";
 
 export function AnimatedCounter({
   value,
-  duration = 0.85,
   className,
 }: {
   value: number;
   duration?: number;
   className?: string;
 }) {
-  const ref = React.useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  const [display, setDisplay] = React.useState(0);
-
-  React.useEffect(() => {
-    if (!inView) return;
-    const controls = animate(0, value, {
-      duration,
-      ease: EASE_STANDARD,
-      onUpdate: (latest) => setDisplay(Math.round(latest)),
-    });
-    return () => controls.stop();
-  }, [value, duration, inView]);
-
-  return (
-    <span ref={ref} className={cn("tabular-nums", className)}>
-      {display}
-    </span>
-  );
+  return <span className={cn("tabular-nums", className)}>{value}</span>;
 }
 
 export function AnimatedProgressRing({
   value,
-  size = 112,
-  strokeWidth = 9,
+  size = 96,
+  strokeWidth = 8,
   label,
   sublabel,
-  colorFrom = "#2563EB",
-  colorTo = "#06B6D4",
+  colorFrom = "#4F46E5",
+  colorTo = "#FF5800",
   className,
 }: {
   value: number;
@@ -163,7 +94,7 @@ export function AnimatedProgressRing({
       className={cn("relative inline-flex items-center justify-center", className)}
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <defs>
           <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={colorFrom} />
@@ -177,9 +108,9 @@ export function AnimatedProgressRing({
           fill="none"
           stroke="currentColor"
           strokeWidth={strokeWidth}
-          className="text-muted/60"
+          className="text-muted"
         />
-        <motion.circle
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -188,17 +119,16 @@ export function AnimatedProgressRing({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset: dashOffset }}
-          transition={{ duration: 0.9, ease: EASE_STANDARD }}
+          strokeDashoffset={dashOffset}
+          style={{ transition: "stroke-dashoffset 450ms ease" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-xl font-extrabold leading-none tabular-nums text-foreground">
+        <span className="text-lg font-semibold leading-none tabular-nums text-foreground">
           {label ?? `${clamped}%`}
         </span>
         {sublabel && (
-          <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="mt-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             {sublabel}
           </span>
         )}
@@ -209,7 +139,7 @@ export function AnimatedProgressRing({
 
 export function SparklineSvg({
   points,
-  stroke = "#FFFFFF",
+  stroke = "#4F46E5",
   className,
 }: {
   points: number[];
@@ -220,12 +150,12 @@ export function SparklineSvg({
   const max = Math.max(...safePoints, 1);
   const min = Math.min(...safePoints, 0);
   const span = Math.max(max - min, 1);
-  const w = 96;
-  const h = 32;
+  const w = 88;
+  const h = 28;
 
   const coords = safePoints.map((val, idx) => {
     const x = (idx / (safePoints.length - 1)) * w;
-    const y = h - 4 - ((val - min) / span) * (h - 8);
+    const y = h - 3 - ((val - min) / span) * (h - 6);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
@@ -234,24 +164,21 @@ export function SparklineSvg({
   const gradId = React.useId();
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={cn("h-8 w-24 overflow-visible", className)}>
+    <svg viewBox={`0 0 ${w} ${h}`} className={cn("h-7 w-22 overflow-visible", className)} aria-hidden="true">
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.38" />
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.22" />
           <stop offset="100%" stopColor={stroke} stopOpacity="0.0" />
         </linearGradient>
       </defs>
       <path d={areaPath} fill={`url(#${gradId})`} />
-      <motion.polyline
+      <polyline
         fill="none"
         stroke={stroke}
-        strokeWidth="2"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
         points={polyline}
-        initial={{ pathLength: 0, opacity: 0.4 }}
-        animate={{ pathLength: 1, opacity: 1 }}
-        transition={{ duration: 0.85, ease: EASE_STANDARD }}
       />
     </svg>
   );
@@ -261,7 +188,7 @@ export function SkeletonPulse({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "shimmer-overlay relative overflow-hidden rounded-2xl bg-muted/75 dark:bg-slate-800/65",
+        "shimmer-overlay relative overflow-hidden rounded-xl bg-muted/80 dark:bg-muted/50",
         className
       )}
     />
@@ -271,96 +198,47 @@ export function SkeletonPulse({ className }: { className?: string }) {
 export function ScrollRevealSection({
   children,
   className,
-  delay = 0,
 }: {
   children: React.ReactNode;
   className?: string;
   delay?: number;
 }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.36, delay, ease: EASE_STANDARD }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }
 
 export function WedgeEntrance({
   children,
   className,
-  delay = 0,
 }: {
   children: React.ReactNode;
   className?: string;
   delay?: number;
 }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: -10, y: 6 }}
-      animate={{ opacity: 1, x: 0, y: 0 }}
-      transition={{ duration: 0.38, delay, ease: EASE_STANDARD }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={cn("drox-enter", className)}>{children}</div>;
 }
 
 export function TaskRowMotion({
   children,
   className,
-  index = 0,
 }: {
   children: React.ReactNode;
   className?: string;
   index?: number;
 }) {
   return (
-    <motion.tr
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.22,
-        delay: Math.min(index * 0.025, 0.25),
-        ease: EASE_STANDARD,
-      }}
-      className={cn(
-        "border-b border-border/70 transition-colors hover:bg-accent/40 dark:hover:bg-slate-800/40",
-        className
-      )}
-    >
+    <tr className={cn("border-b border-border/70 transition-colors hover:bg-muted/45", className)}>
       {children}
-    </motion.tr>
+    </tr>
   );
 }
 
 export function NotificationItemMotion({
   children,
   className,
-  layoutKey,
 }: {
   children: React.ReactNode;
   className?: string;
-  layoutKey: string;
+  layoutKey?: string;
 }) {
-  return (
-    <motion.div
-      key={layoutKey}
-      layout
-      initial={{ opacity: 0, x: 10 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -10, height: 0 }}
-      transition={{ duration: 0.22, ease: EASE_STANDARD }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }
-
-export { AnimatePresence, motion };

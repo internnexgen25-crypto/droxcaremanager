@@ -9,6 +9,9 @@ export interface NavItem {
   icon:
     | "LayoutDashboard"
     | "CheckSquare"
+    | "ListTodo"
+    | "UserCheck"
+    | "Send"
     | "Kanban"
     | "Calendar"
     | "FolderKanban"
@@ -24,17 +27,17 @@ export interface NavItem {
     | "TrendingUp"
     | "Video"
     | "MessageCircle"
-    | "UserCheck"
     | "ScrollText";
-  group: "overview" | "execution" | "collaboration" | "administration";
+  group: "overview" | "tasks" | "execution" | "collaboration" | "administration";
   description: string;
   integrationState: ModuleIntegrationState;
   minRole?: UserRole;
   plannedCapabilities: string[];
 }
 
-export const NAV_GROUPS: { key: NavItem["group"]; label: string }[] = [
+export const NAV_GROUPS: { key: NavItem["group"]; label: string; prominent?: boolean }[] = [
   { key: "overview", label: "Overview" },
+  { key: "tasks", label: "Task Management", prominent: true },
   { key: "execution", label: "Work Execution" },
   { key: "collaboration", label: "Team & Knowledge" },
   { key: "administration", label: "Analytics & Admin" },
@@ -47,12 +50,12 @@ export const APP_MODULES: NavItem[] = [
     href: "/dashboard",
     icon: "LayoutDashboard",
     group: "overview",
-    description: "Executive overview of task velocity, deadlines, follow-ups, and team workload.",
+    description: "Task assignments, deadlines, progress metrics, and team workload.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Live Supabase read queries for KPI metrics, tasks, projects, and follow-ups",
-      "Status distribution & weekly completion charts via Recharts",
-      "Priority tasks table & upcoming IST deadline alerts",
+      "Live Supabase read queries for tasks, deadlines, projects, and follow-ups",
+      "Completion and workload analytics charts",
+      "Priority queue & upcoming IST deadline alerts",
     ],
   },
   {
@@ -61,7 +64,7 @@ export const APP_MODULES: NavItem[] = [
     href: "/my-workspace",
     icon: "UserCheck",
     group: "overview",
-    description: "Your personal profile, private task scheduler, and daily focus timeline.",
+    description: "Personal task scheduler, daily checklist, and profile preferences.",
     integrationState: "connected",
     plannedCapabilities: [
       "Private personal tasks & timed reminders",
@@ -70,25 +73,49 @@ export const APP_MODULES: NavItem[] = [
   },
   {
     id: "tasks",
-    label: "Tasks",
+    label: "All Tasks",
     href: "/tasks",
     icon: "CheckSquare",
-    group: "execution",
-    description: "Structured task registry with multi-assignee delegation, priorities, and dependencies.",
+    group: "tasks",
+    description: "Master task table with multi-filter search, priorities, and inline status control.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Create & delegate tasks with primary owner + multiple collaborators",
-      "Filter by status, priority, project, department, and IST deadline range",
-      "Employee progress updates, subtasks, dependencies, and immutable activity history",
+      "Assign tasks to primary owners & collaborators with full metadata",
+      "Filter by status, priority, employee, department, project, and deadline",
+      "Daily progress logging and immutable activity history",
+    ],
+  },
+  {
+    id: "tasks-assigned-by-me",
+    label: "Assigned by Me",
+    href: "/tasks?scope=assigned_by_me",
+    icon: "Send",
+    group: "tasks",
+    description: "Track tasks you created or delegated across departments and employees.",
+    integrationState: "connected",
+    plannedCapabilities: [
+      "Monitor follow-up compliance and completion rates of delegated work",
+    ],
+  },
+  {
+    id: "tasks-assigned-to-me",
+    label: "Assigned to Me",
+    href: "/tasks?scope=assigned_to_me",
+    icon: "ListTodo",
+    group: "tasks",
+    description: "Focused queue of tasks assigned to your ownership or collaboration.",
+    integrationState: "connected",
+    plannedCapabilities: [
+      "One-click status transitions and daily work progress logs",
     ],
   },
   {
     id: "kanban",
-    label: "Kanban",
+    label: "Kanban Board",
     href: "/kanban",
     icon: "Kanban",
-    group: "execution",
-    description: "Visual workflow columns across Pending, In Progress, On Hold, and Completed.",
+    group: "tasks",
+    description: "Visual workflow board organized across active task stages.",
     integrationState: "connected",
     plannedCapabilities: [
       "Drag-and-drop status transitions persisted to Supabase tasks.status & position",
@@ -100,12 +127,25 @@ export const APP_MODULES: NavItem[] = [
     label: "Calendar",
     href: "/calendar",
     icon: "Calendar",
-    group: "execution",
-    description: "Chronological deadline and follow-up schedule normalized to Asia/Kolkata (IST).",
+    group: "tasks",
+    description: "Monthly and weekly IST schedule for task deadlines, meetings, and follow-ups.",
     integrationState: "connected",
     plannedCapabilities: [
       "Monthly and weekly IST schedule of task deadlines and follow-up checkpoints",
       "Quick inspection of overdue and due-today deliverables",
+    ],
+  },
+  {
+    id: "deadlines",
+    label: "Deadlines",
+    href: "/deadlines",
+    icon: "ClockAlert",
+    group: "tasks",
+    description: "Overdue escalation queue, 48h upcoming alerts, and extension approvals.",
+    integrationState: "connected",
+    plannedCapabilities: [
+      "Review employee deadline extension requests with audit trail",
+      "Configurable reminder schedules",
     ],
   },
   {
@@ -114,11 +154,11 @@ export const APP_MODULES: NavItem[] = [
     href: "/projects",
     icon: "FolderKanban",
     group: "execution",
-    description: "Initiative portfolios, project owners, department alignment, and delivery health.",
+    description: "Project portfolios, team rosters, linked tasks, and completion health.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Create & manage company projects with unique codes and target dates",
-      "Track per-project completion rates, member rosters, and overdue risks",
+      "Create & manage company projects with selected employee teams",
+      "Track per-project completion rates and overdue risks",
     ],
   },
   {
@@ -127,37 +167,11 @@ export const APP_MODULES: NavItem[] = [
     href: "/follow-ups",
     icon: "BellRing",
     group: "execution",
-    description: "Scheduled manager check-ins, employee responses, and persistent follow-up history.",
+    description: "Scheduled task check-ins, assignee responses, and follow-up accountability.",
     integrationState: "connected",
     plannedCapabilities: [
       "Schedule follow-ups linked to tasks with instructions and due timestamps",
-      "Capture employee progress responses and reschedule or close follow-ups",
-    ],
-  },
-  {
-    id: "deadlines",
-    label: "Deadlines",
-    href: "/deadlines",
-    icon: "ClockAlert",
-    group: "execution",
-    description: "Overdue escalation queue, approaching deadlines, and extension approval workflows.",
-    integrationState: "connected",
-    plannedCapabilities: [
-      "Review employee deadline extension requests with audit trail",
-      "Configurable reminder schedules (on deadline, 1–3 days prior, custom)",
-    ],
-  },
-  {
-    id: "sales",
-    label: "Sales Pipeline",
-    href: "/sales",
-    icon: "TrendingUp",
-    group: "execution",
-    description: "Manage sales leads, deal pipeline stages, revenue tracking, and follow-ups.",
-    integrationState: "connected",
-    plannedCapabilities: [
-      "Track leads from New through Proposal, Won, and Lost",
-      "Pipeline value KPIs and Recharts funnel breakdown",
+      "Capture employee progress responses and close or reschedule check-ins",
     ],
   },
   {
@@ -166,24 +180,24 @@ export const APP_MODULES: NavItem[] = [
     href: "/meetings",
     icon: "Video",
     group: "execution",
-    description: "Schedule Google Meet, Zoom & Teams calls with live Busy / Already Booked conflict checks.",
+    description: "Schedule Google Meet, Zoom & Teams calls with live availability checks.",
     integrationState: "connected",
     plannedCapabilities: [
       "Detect overlapping tasks & meetings before booking",
-      "1-click Google Meet, Zoom & Microsoft Teams launch & API integration",
+      "1-click Google Meet, Zoom & Microsoft Teams links",
     ],
   },
   {
-    id: "chat",
-    label: "MChat",
-    href: "/chat",
-    icon: "MessageCircle",
-    group: "collaboration",
-    description: "Next-generation MChat with detached window mode, animated emojis, custom wallpaper studio, voice & real-time sync.",
+    id: "sales",
+    label: "Sales Pipeline",
+    href: "/sales",
+    icon: "TrendingUp",
+    group: "execution",
+    description: "Manage sales leads, deal pipeline stages, and revenue funnel.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Direct, group, project & team channels with detachable multi-window sync",
-      "Animated emoji stage, Wallpaper Studio, polls, scheduled messages & voice notes",
+      "Track leads from New through Proposal, Won, and Lost",
+      "Pipeline value KPIs and funnel analytics",
     ],
   },
   {
@@ -192,11 +206,24 @@ export const APP_MODULES: NavItem[] = [
     href: "/team",
     icon: "Users",
     group: "collaboration",
-    description: "Employee directory, department structure, and weekly capacity workload tracking.",
+    description: "Employee directory, departments, and weekly capacity workload tracking.",
     integrationState: "connected",
     plannedCapabilities: [
       "View team members by department, designation, and active task load",
       "Compare assigned estimated hours against weekly capacity hours",
+    ],
+  },
+  {
+    id: "chat",
+    label: "MChat",
+    href: "/chat",
+    icon: "MessageCircle",
+    group: "collaboration",
+    description: "Real-time workspace messaging with channels, detached mode, and voice.",
+    integrationState: "connected",
+    plannedCapabilities: [
+      "Direct, group, project & team channels",
+      "Rich messaging, voice notes, polls, and real-time sync",
     ],
   },
   {
@@ -205,11 +232,11 @@ export const APP_MODULES: NavItem[] = [
     href: "/notes",
     icon: "BookOpen",
     group: "collaboration",
-    description: "Persistent team SOPs, meeting briefs, and private manager/employee notes.",
+    description: "Team SOPs, meeting briefs, and pinned project or task documentation.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Create private or team-visible notes linked to projects, tasks, or people",
-      "Tagging, pinning, and full-text search across organizational knowledge",
+      "Create private or team-visible notes linked to projects or tasks",
+      "Tagging, pinning, and search across organizational knowledge",
     ],
   },
   {
@@ -218,11 +245,10 @@ export const APP_MODULES: NavItem[] = [
     href: "/comments",
     icon: "MessageSquareText",
     group: "collaboration",
-    description: "Centralized deliverable files in Supabase Storage and structured task discussions.",
+    description: "Centralized stream of task comments, updates, and manager feedback.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Threaded task comments, @mentions, and manager feedback logs",
-      "Signed file uploads and previews via Supabase Storage bucket",
+      "Threaded task comments and structured progress updates",
     ],
   },
   {
@@ -231,11 +257,10 @@ export const APP_MODULES: NavItem[] = [
     href: "/notifications",
     icon: "Bell",
     group: "collaboration",
-    description: "Real-time inbox for assignments, overdue alerts, follow-ups, and approvals.",
+    description: "Inbox for task assignments, overdue escalations, follow-ups, and mentions.",
     integrationState: "connected",
     plannedCapabilities: [
       "In-app notification feed with read/unread state persisted in Supabase",
-      "Optional email delivery preferences via Resend",
     ],
   },
   {
@@ -244,11 +269,11 @@ export const APP_MODULES: NavItem[] = [
     href: "/reports",
     icon: "BarChart3",
     group: "administration",
-    description: "Enterprise BI analytics across projects, teams, daily progress, timelines, tasks, and meetings.",
+    description: "BI analytics across tasks, employees, projects, daily logs, and meetings.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Role-scoped BI analytics, timeline predictions, daily productivity calendar & heatmaps",
-      "Custom report builder with saved presets and PDF, XLSX, CSV, Print exports",
+      "Role-scoped analytics, daily productivity calendar & heatmaps",
+      "Custom report builder with PDF, XLSX, CSV, Print exports",
     ],
   },
   {
@@ -257,12 +282,12 @@ export const APP_MODULES: NavItem[] = [
     href: "/users",
     icon: "ShieldCheck",
     group: "administration",
-    description: "Admin provisioning, RBAC role assignments, departments, and account activation controls.",
+    description: "Admin provisioning, RBAC roles, employee IDs, and departments.",
     integrationState: "connected",
     minRole: "admin",
     plannedCapabilities: [
-      "Provision new team accounts and assign Super Admin, Admin / Manager, or Team Member roles",
-      "Manage department assignments and active/inactive access status",
+      "Provision new team accounts and manage role assignments",
+      "Manage department assignments and account access status",
     ],
   },
   {
@@ -271,12 +296,11 @@ export const APP_MODULES: NavItem[] = [
     href: "/audit-logs",
     icon: "ScrollText",
     group: "administration",
-    description: "Immutable governance audit trail covering RBAC changes, tasks, teams, projects, meetings, and emails.",
+    description: "Chronological audit trail of governance, task, and system events.",
     integrationState: "connected",
     minRole: "admin",
     plannedCapabilities: [
-      "Searchable governance audit logs with JSON payload inspector & CSV export",
-      "Combined project and task activity trail across the workspace",
+      "Searchable audit logs with payload inspector & CSV export",
     ],
   },
   {
@@ -285,17 +309,19 @@ export const APP_MODULES: NavItem[] = [
     href: "/settings",
     icon: "Settings",
     group: "administration",
-    description: "Workspace configuration, IST working hours, escalation thresholds, and personal preferences.",
+    description: "Profile preferences, Light/Dark/System themes, and workspace policy.",
     integrationState: "connected",
     plannedCapabilities: [
-      "Update personal profile, timezone, and notification preferences",
-      "Super Admin workspace policy settings (work hours, escalation & stale thresholds)",
+      "Personal profile, theme preference, and notification preferences",
+      "Super Admin workspace configuration",
     ],
   },
 ];
 
 export function getModuleByPath(pathname: string): NavItem | undefined {
-  return APP_MODULES.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
-  );
+  const cleanPath = pathname.split("?")[0];
+  return APP_MODULES.find((item) => {
+    const baseHref = item.href.split("?")[0];
+    return cleanPath === baseHref || cleanPath.startsWith(`${baseHref}/`);
+  });
 }

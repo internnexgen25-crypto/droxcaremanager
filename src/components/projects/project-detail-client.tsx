@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { format, subDays } from "date-fns";
 import {
   Activity,
@@ -33,16 +32,9 @@ import {
   Video,
 } from "lucide-react";
 import {
-  Area,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ComposedChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+  ProjectContributionChartLazy,
+  ProjectProgressChartLazy,
+} from "@/components/projects/project-analytics-charts-lazy";
 import { toast } from "sonner";
 import {
   createMilestoneAction,
@@ -82,7 +74,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AnimatedProgressRing, EASE_STANDARD } from "@/components/motion/motion-primitives";
+import { AnimatedProgressRing } from "@/components/motion/motion-primitives";
 
 export interface DailyProgressWithAuthor extends ProjectDailyProgress {
   author_name: string;
@@ -684,13 +676,8 @@ export function ProjectDetailClient({
 
   return (
     <div className="space-y-6">
-      {/* Cinematic Project Hero Header */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.36, ease: EASE_STANDARD }}
-        className="relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 surface-elevated"
-      >
+      {/* Project Header */}
+      <section className="relative overflow-hidden rounded-xl border border-border bg-card p-5 sm:p-6">
         <span
           className="absolute inset-x-0 top-0 h-1.5"
           style={{
@@ -988,7 +975,7 @@ export function ProjectDetailClient({
             </div>
           </div>
         </div>
-      </motion.section>
+      </section>
 
       {/* 8-Tab Cinematic Navigation */}
       <Tabs defaultValue="overview" className="space-y-5">
@@ -1642,16 +1629,10 @@ export function ProjectDetailClient({
                 </div>
               ) : (
                 <div className="relative space-y-4 pl-6 before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-0.5 before:bg-gradient-to-b before:from-blue-500/70 before:via-violet-500/50 before:to-border">
-                  {visibleTimelineEvents.map((ev, idx) => {
+                  {visibleTimelineEvents.map((ev) => {
                     const style = TIMELINE_TONE_CLASSES[ev.tone];
                     return (
-                      <motion.div
-                        key={ev.id}
-                        initial={{ opacity: 0, x: -8 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.25) }}
-                        className="relative"
-                      >
+                      <div key={ev.id} className="relative">
                         <span
                           className={cn(
                             "absolute -left-6 top-3 h-5 w-5 rounded-full border-2 border-background ring-4",
@@ -1721,7 +1702,7 @@ export function ProjectDetailClient({
                             </div>
                           </div>
                         </div>
-                      </motion.div>
+                      </div>
                     );
                   })}
                 </div>
@@ -1880,38 +1861,7 @@ export function ProjectDetailClient({
                   </div>
                 ) : (
                   <div className="h-60 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={progressChartData} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id="projProgressGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#2563EB" stopOpacity={0.35} />
-                            <stop offset="95%" stopColor="#2563EB" stopOpacity={0.02} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
-                        <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                        <YAxis yAxisId="left" domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
-                        <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} unit="h" />
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: "12px",
-                            border: "1px solid hsl(var(--border))",
-                            background: "hsl(var(--card))",
-                            fontSize: "12px",
-                          }}
-                        />
-                        <Bar yAxisId="right" dataKey="hours" name="Hours" fill="#06B6D4" radius={[6, 6, 0, 0]} maxBarSize={26} />
-                        <Area
-                          yAxisId="left"
-                          type="monotone"
-                          dataKey="progress"
-                          name="Progress %"
-                          stroke="#2563EB"
-                          strokeWidth={2.5}
-                          fill="url(#projProgressGrad)"
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
+                    <ProjectProgressChartLazy data={progressChartData} />
                   </div>
                 )}
               </CardContent>
@@ -1932,23 +1882,7 @@ export function ProjectDetailClient({
                   </div>
                 ) : (
                   <div className="h-60 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={contributionData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} />
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: "12px",
-                            border: "1px solid hsl(var(--border))",
-                            background: "hsl(var(--card))",
-                            fontSize: "12px",
-                          }}
-                        />
-                        <Bar dataKey="hours" name="Hours Logged" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                        <Bar dataKey="entries" name="Updates" fill="#10B981" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <ProjectContributionChartLazy data={contributionData} />
                   </div>
                 )}
               </CardContent>

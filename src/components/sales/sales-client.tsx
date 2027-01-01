@@ -3,17 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { motion } from "framer-motion";
+import { SalesFunnelChartLazy } from "@/components/sales/sales-funnel-chart-lazy";
 import {
   Building2,
   Loader2,
@@ -45,7 +35,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
-import { AnimatedCounter, EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
 
 export interface SalesLeadRow extends SalesLead {
@@ -273,24 +262,17 @@ export function SalesClient({
         {[
           { label: "Active Pipeline", value: formatINR(totalPipeline), sub: "Excludes lost deals", accent: "bg-[#FF5800]" },
           { label: "Won Revenue", value: formatINR(wonRevenue), sub: "Closed-won value", accent: "bg-teal-600" },
-          { label: "Total Leads", value: <AnimatedCounter value={leads.length} />, sub: "Active CRM records", accent: "bg-[#121214]" },
+          { label: "Total Leads", value: leads.length, sub: "Active CRM records", accent: "bg-indigo-600" },
           { label: "Win Rate", value: `${winRate}%`, sub: `${closedCount} closed deals`, accent: "bg-amber-500" },
-        ].map((kpi, idx) => (
-          <motion.div
-            key={kpi.label}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: idx * 0.06, ease: EASE_STANDARD }}
-          >
-            <Card className="relative overflow-hidden">
-              <span className={cn("absolute inset-x-0 top-0 h-[3px]", kpi.accent)} />
-              <CardContent className="p-5 pt-6">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{kpi.label}</p>
-                <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-foreground">{kpi.value}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{kpi.sub}</p>
-              </CardContent>
-            </Card>
-          </motion.div>
+        ].map((kpi) => (
+          <Card key={kpi.label} className="relative overflow-hidden">
+            <span className={cn("absolute inset-x-0 top-0 h-[2.5px]", kpi.accent)} />
+            <CardContent className="p-4 pt-5">
+              <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{kpi.value}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{kpi.sub}</p>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
@@ -304,19 +286,7 @@ export function SalesClient({
           <CardDescription>Live count of leads across every conversion stage.</CardDescription>
         </CardHeader>
         <CardContent className="h-[220px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={funnelData} margin={{ top: 8, right: 12, left: -24, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.22} vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-              <Tooltip />
-              <Bar dataKey="value" name="Leads" radius={[8, 8, 2, 2]} animationDuration={850}>
-                {funnelData.map((d) => (
-                  <Cell key={d.name} fill={d.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <SalesFunnelChartLazy data={funnelData} />
         </CardContent>
       </Card>
 

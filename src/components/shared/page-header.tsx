@@ -17,19 +17,19 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "relative flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/75 px-5 py-4 backdrop-blur-md surface-elevated sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between",
         className
       )}
     >
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
             {description}
           </p>
         )}
@@ -59,18 +59,18 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "enterprise-grid-pattern flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/90 bg-card/60 px-6 py-14 text-center backdrop-blur-sm",
+        "flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center",
         className
       )}
     >
-      <div className="flex h-13 w-13 items-center justify-center rounded-2xl border border-border/80 bg-gradient-to-br from-[#2563EB]/15 via-[#7C3AED]/10 to-[#06B6D4]/15 p-3 text-[#2563EB] shadow-sm dark:text-sky-400">
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
         {icon}
       </div>
-      <p className="mt-3.5 text-sm font-bold tracking-tight text-foreground">{title}</p>
+      <p className="mt-3 text-sm font-semibold tracking-tight text-foreground">{title}</p>
       <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
         {description}
       </p>
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }

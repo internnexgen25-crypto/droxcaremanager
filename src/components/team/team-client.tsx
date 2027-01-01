@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   FolderKanban,
@@ -43,7 +42,6 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
 
 export interface TeamCardData extends Team {
@@ -305,33 +303,26 @@ export function TeamClient({
               }
             />
           ) : (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {teams.map((team, idx) => (
-                <motion.div
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {teams.map((team) => (
+                <Card
                   key={team.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, delay: Math.min(idx * 0.04, 0.25), ease: EASE_STANDARD }}
+                  className={cn(
+                    "group flex h-full flex-col overflow-hidden transition-colors hover:border-indigo-500/45",
+                    !team.is_active && "opacity-65"
+                  )}
                 >
-                  <Card
-                    className={cn(
-                      "group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-blue-500/45 hover:shadow-elevated",
-                      !team.is_active && "opacity-65"
-                    )}
-                  >
-                    <span
-                      className="h-1.5 w-full"
-                      style={{
-                        background: `linear-gradient(90deg, ${team.color || "#2563EB"}, #7C3AED)`,
-                      }}
-                    />
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <Link href={`/team/${team.id}`} className="group/title">
-                          <CardTitle className="text-lg transition-colors group-hover/title:text-blue-600 dark:group-hover/title:text-sky-400">
-                            {team.name}
-                          </CardTitle>
-                        </Link>
+                  <span
+                    className="h-1 w-full"
+                    style={{ backgroundColor: team.color || "#4F46E5" }}
+                  />
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/team/${team.id}`} className="group/title">
+                        <CardTitle className="text-base font-semibold transition-colors group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400">
+                          {team.name}
+                        </CardTitle>
+                      </Link>
                         <Badge variant={team.is_active ? "success" : "secondary"}>
                           {team.is_active ? "Active" : "Inactive"}
                         </Badge>
@@ -435,7 +426,6 @@ export function TeamClient({
                       </div>
                     </CardContent>
                   </Card>
-                </motion.div>
               ))}
             </div>
           )}

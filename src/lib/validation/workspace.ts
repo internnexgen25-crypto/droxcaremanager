@@ -11,21 +11,35 @@ export const taskStatusSchema = z.enum([
   "cancelled",
 ]);
 
-export const createTaskSchema = z.object({
-  title: z.string().trim().min(2, "Title must be at least 2 characters.").max(200),
-  description: z.string().trim().max(4000).optional().or(z.literal("")),
-  projectId: z.string().uuid().optional().or(z.literal("")),
-  categoryId: z.string().uuid().optional().or(z.literal("")),
-  parentTaskId: z.string().uuid().optional().or(z.literal("")),
-  primaryAssigneeId: z.string().uuid().optional().or(z.literal("")),
-  collaboratorIds: z.array(z.string().uuid()).optional(),
-  startDate: z.string().optional().or(z.literal("")),
-  deadlineDate: z.string().optional().or(z.literal("")),
-  deadlineTime: z.string().optional().or(z.literal("")),
-  priority: taskPrioritySchema.default("medium"),
-  status: taskStatusSchema.default("pending"),
-  estimatedHours: z.coerce.number().min(0).max(999).optional().nullable(),
-});
+export const createTaskSchema = z
+  .object({
+    title: z.string().trim().min(2, "Title must be at least 2 characters.").max(200),
+    description: z.string().trim().max(4000).optional().or(z.literal("")),
+    additionalInstructions: z.string().trim().max(2000).optional().or(z.literal("")),
+    projectId: z.string().uuid().optional().or(z.literal("")),
+    categoryId: z.string().uuid().optional().or(z.literal("")),
+    parentTaskId: z.string().uuid().optional().or(z.literal("")),
+    primaryAssigneeId: z.string().uuid().optional().or(z.literal("")),
+    collaboratorIds: z.array(z.string().uuid()).optional(),
+    startDate: z.string().optional().or(z.literal("")),
+    deadlineDate: z.string().optional().or(z.literal("")),
+    deadlineTime: z.string().optional().or(z.literal("")),
+    priority: taskPrioritySchema.default("medium"),
+    status: taskStatusSchema.default("pending"),
+    estimatedHours: z.coerce.number().min(0).max(999).optional().nullable(),
+  })
+  .refine(
+    (data) => {
+      if (data.startDate && data.deadlineDate) {
+        return data.deadlineDate >= data.startDate;
+      }
+      return true;
+    },
+    {
+      message: "Deadline cannot be earlier than start date.",
+      path: ["deadlineDate"],
+    }
+  );
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 

@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowUpRight, TrendingUp } from "lucide-react";
-import { AnimatedCounter, SparklineSvg } from "@/components/motion/motion-primitives";
+import { ArrowUpRight } from "lucide-react";
+import { SparklineSvg } from "@/components/motion/motion-primitives";
 import { cn } from "@/lib/utils";
+
+export type KpiTone = "default" | "indigo" | "blue" | "orange" | "amber" | "rose" | "emerald" | "purple";
 
 interface KpiCardProps {
   label: string;
@@ -15,16 +16,55 @@ interface KpiCardProps {
   trend?: string;
   sparkline?: number[];
   icon: React.ReactNode;
-  tone?: "default" | "indigo" | "amber" | "rose" | "emerald";
+  tone?: KpiTone;
   href?: string;
 }
 
-const GRADIENT_CARD_STYLES: Record<NonNullable<KpiCardProps["tone"]>, string> = {
-  default: "bg-gradient-to-br from-[#070B14] via-[#11192E] to-[#1E293B] text-white",
-  indigo: "drox-kpi-gradient-1 text-white",
-  amber: "drox-kpi-gradient-2 text-white",
-  rose: "drox-kpi-gradient-3 text-white",
-  emerald: "drox-kpi-gradient-4 text-white",
+const TONE_ACCENT: Record<
+  KpiTone,
+  { iconWrap: string; badge: string; spark: string; valueClass?: string }
+> = {
+  default: {
+    iconWrap: "bg-muted text-foreground",
+    badge: "bg-muted text-muted-foreground",
+    spark: "#64748B",
+  },
+  indigo: {
+    iconWrap: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400",
+    badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
+    spark: "#4F46E5",
+  },
+  blue: {
+    iconWrap: "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400",
+    badge: "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300",
+    spark: "#3B82F6",
+  },
+  orange: {
+    iconWrap: "bg-[#FFF2EA] text-[#FF5800] dark:bg-[#FF5800]/15 dark:text-[#FF7A33]",
+    badge: "bg-[#FFF2EA] text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80]",
+    spark: "#FF5800",
+  },
+  amber: {
+    iconWrap: "bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400",
+    badge: "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
+    spark: "#F59E0B",
+  },
+  purple: {
+    iconWrap: "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400",
+    badge: "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
+    spark: "#7C3AED",
+  },
+  emerald: {
+    iconWrap: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400",
+    badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+    spark: "#10B981",
+  },
+  rose: {
+    iconWrap: "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400",
+    badge: "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+    spark: "#EF4444",
+    valueClass: "text-rose-600 dark:text-rose-400",
+  },
 };
 
 export function KpiCard({
@@ -38,76 +78,68 @@ export function KpiCard({
   tone = "default",
   href,
 }: KpiCardProps) {
+  const styles = TONE_ACCENT[tone];
+
   const card = (
-    <motion.div
-      whileHover={{ y: -5, scale: 1.015 }}
-      whileTap={{ scale: 0.99 }}
-      transition={{ type: "spring", stiffness: 360, damping: 24 }}
-      className={cn(
-        "group relative h-full overflow-hidden rounded-2xl p-5 shadow-card ring-1 ring-inset ring-white/20 transition-shadow duration-200 hover:shadow-elevated",
-        GRADIENT_CARD_STYLES[tone]
-      )}
-    >
-      {/* Top specular highlight */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent"
-      />
-
-      {/* Decorative Ambient Glow */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125"
-      />
-
-      <div className="relative z-10 flex h-full flex-col justify-between gap-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-1.5">
-              <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-white/85">
-                {label}
-              </p>
-              {href && (
-                <ArrowUpRight
-                  className="h-3.5 w-3.5 text-white opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            <div className="flex items-baseline gap-2">
-              <p className="text-3xl font-extrabold tracking-tight text-white">
-                <AnimatedCounter value={value} />
-                {suffix && <span className="ml-0.5 text-xl font-bold">{suffix}</span>}
-              </p>
-              {trend && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                  <TrendingUp className="h-2.5 w-2.5" />
-                  {trend}
-                </span>
-              )}
-            </div>
+    <div className="group flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:border-indigo-500/40">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1">
+            <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+            {href && (
+              <ArrowUpRight
+                className="h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            )}
           </div>
-
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-md ring-1 ring-inset ring-white/25 transition-transform duration-200 group-hover:rotate-3 group-hover:scale-110">
-            {icon}
+          <div className="flex items-baseline gap-2">
+            <p
+              className={cn(
+                "text-2xl font-semibold tracking-tight tabular-nums text-foreground",
+                styles.valueClass
+              )}
+            >
+              {value}
+              {suffix && <span className="ml-0.5 text-base font-medium">{suffix}</span>}
+            </p>
+            {trend && (
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium tabular-nums",
+                  styles.badge
+                )}
+              >
+                {trend}
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="flex items-end justify-between gap-2">
-          <p className="truncate text-xs font-medium text-white/85">{hint}</p>
-          {sparkline && sparkline.length >= 2 && (
-            <SparklineSvg points={sparkline} className="shrink-0 opacity-90" />
+        <div
+          className={cn(
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+            styles.iconWrap
           )}
+        >
+          {icon}
         </div>
       </div>
-    </motion.div>
+
+      <div className="flex items-end justify-between gap-2">
+        <p className="truncate text-[11px] text-muted-foreground">{hint}</p>
+        {sparkline && sparkline.length >= 2 && (
+          <SparklineSvg points={sparkline} stroke={styles.spark} className="shrink-0" />
+        )}
+      </div>
+    </div>
   );
 
   if (href) {
     return (
       <Link
         href={href}
-        className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {card}
       </Link>

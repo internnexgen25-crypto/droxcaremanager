@@ -7,13 +7,14 @@ import { AlertTriangle, CalendarClock, CheckCircle2, ClockAlert, XCircle } from 
 import { toast } from "sonner";
 import { reviewExtensionRequestAction } from "@/app/actions/tasks";
 import { formatIST, formatISTDate } from "@/lib/timezone";
-import { cn, PRIORITY_META, STATUS_META } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { DeadlineExtensionRequest, Profile, Task } from "@/types/database";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
+import { PriorityBadge, TaskStatusBadge } from "@/components/shared/task-badges";
 
 export interface ExtensionRow extends Omit<DeadlineExtensionRequest, "requester"> {
   task?: Pick<Task, "id" | "task_code" | "title"> | null;
@@ -47,13 +48,18 @@ export function DeadlinesClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Deadlines & Escalations"
-        description="Monitor overdue tasks, approaching IST deadlines, and deadline extension approvals."
+        description="Track overdue tasks, approaching 48-hour IST deadlines, and deadline extension approvals."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/tasks">Open All Tasks</Link>
+          </Button>
+        }
       />
 
-      <Tabs defaultValue="overdue">
+      <Tabs defaultValue="overdue" className="space-y-4">
         <TabsList>
           <TabsTrigger value="overdue">
             Overdue ({overdueTasks.length})
@@ -75,43 +81,29 @@ export function DeadlinesClient({
             />
           ) : (
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm text-rose-600 dark:text-rose-400">
                   <AlertTriangle className="h-4 w-4" />
                   Overdue Queue
                 </CardTitle>
                 <CardDescription>Tasks past their IST deadline awaiting completion.</CardDescription>
               </CardHeader>
-              <CardContent className="divide-y divide-border/70 p-0">
+              <CardContent className="divide-y divide-border p-0 border-t border-border">
                 {overdueTasks.map((task) => (
                   <Link
                     key={task.id}
                     href={`/tasks/${task.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/40"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {task.task_code}
                       </span>
                       <p className="text-sm font-medium text-foreground">{task.title}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                          PRIORITY_META[task.priority].badgeClass
-                        )}
-                      >
-                        {PRIORITY_META[task.priority].label}
-                      </span>
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                          STATUS_META[task.status].badgeClass
-                        )}
-                      >
-                        {STATUS_META[task.status].label}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PriorityBadge priority={task.priority} />
+                      <TaskStatusBadge status={task.status} overdue />
                       <span className="text-xs font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                         {formatISTDate(task.deadline_at)}
                       </span>
@@ -132,22 +124,26 @@ export function DeadlinesClient({
             />
           ) : (
             <Card>
-              <CardContent className="divide-y divide-border/70 p-0">
+              <CardContent className="divide-y divide-border p-0">
                 {approachingTasks.map((task) => (
                   <Link
                     key={task.id}
                     href={`/tasks/${task.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/40"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {task.task_code}
                       </span>
                       <p className="text-sm font-medium text-foreground">{task.title}</p>
                     </div>
-                    <span className="text-xs font-medium tabular-nums text-amber-600 dark:text-amber-400">
-                      {formatIST(task.deadline_at)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <PriorityBadge priority={task.priority} />
+                      <TaskStatusBadge status={task.status} />
+                      <span className="text-xs font-medium tabular-nums text-amber-600 dark:text-amber-400">
+                        {formatIST(task.deadline_at)}
+                      </span>
+                    </div>
                   </Link>
                 ))}
               </CardContent>
@@ -166,13 +162,13 @@ export function DeadlinesClient({
             <div className="space-y-3">
               {extensionRequests.map((req) => (
                 <Card key={req.id}>
-                  <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         {req.task && (
                           <Link
                             href={`/tasks/${req.task.id}`}
-                            className="font-mono text-xs font-semibold text-[#FF5800] hover:underline dark:text-[#FFAC80]"
+                            className="font-mono text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                           >
                             {req.task.task_code} · {req.task.title}
                           </Link>
@@ -197,7 +193,7 @@ export function DeadlinesClient({
                       </p>
                     </div>
                     {canApprove && req.status === "pending" && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <Button
                           size="sm"
                           disabled={busyId === req.id}

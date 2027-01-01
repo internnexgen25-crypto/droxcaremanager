@@ -7,59 +7,78 @@ import {
   AlertTriangle,
   ArrowLeft,
   BellRing,
+  Building2,
+  Calendar,
   CalendarCheck2,
   CheckCircle2,
   Clock,
+  Download,
+  FileText,
   Loader2,
   Lock,
   MessageSquare,
+  Paperclip,
   Plus,
   Send,
+  Trash2,
   TrendingUp,
+  Upload,
+  User,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
   createReminderAction,
+  deleteTaskAttachmentAction,
+  recordTaskAttachmentAction,
   requestDeadlineExtensionAction,
   saveTaskInternalNoteAction,
   submitTaskDailyProgressAction,
   updateTaskAction,
 } from "@/app/actions/tasks";
 import { createCommentAction } from "@/app/actions/collaboration";
+import { createClient } from "@/lib/supabase/client";
 import { formatIST, formatISTDate, isTaskOverdue, toISTIsoDate } from "@/lib/timezone";
-import { cn, getInitials, PRIORITY_META, STATUS_META } from "@/lib/utils";
+import { cn, PRIORITY_META, STATUS_META } from "@/lib/utils";
 import type {
   Profile,
   Project,
   ReminderType,
   Task,
   TaskActivityLog,
+  TaskAttachment,
   TaskComment,
   TaskDailyProgress,
   TaskPriority,
   TaskStatus,
 } from "@/types/database";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
+import { PriorityBadge, TaskStatusBadge } from "@/components/shared/task-badges";
+import { UserAvatar } from "@/components/shared/user-avatar";
+import { TaskDetailChartLazy } from "@/components/tasks/task-detail-chart-lazy";
+
+export interface TaskAttachmentWithUrl extends TaskAttachment {
+  signedUrl: string | null;
+  uploaderName: string;
+}
+
+type MemberSummary = Pick<
+  Profile,
+  "id" | "full_name" | "avatar_url" | "designation" | "department_id"
+>;
 
 interface TaskDetailClientProps {
   task: Task;
   projects: Pick<Project, "id" | "code" | "name">[];
-  teamMembers: Pick<Profile, "id" | "full_name">[];
+  teamMembers: MemberSummary[];
+  creatorName?: string | null;
+  ownerDepartmentName?: string | null;
+  collaborators?: MemberSummary[];
+  attachments?: TaskAttachmentWithUrl[];
   comments: (TaskComment & { author?: Pick<Profile, "id" | "full_name"> | null })[];
   activityLogs: (TaskActivityLog & { actor?: Pick<Profile, "id" | "full_name"> | null })[];
   dailyProgress: TaskDailyProgress[];
@@ -72,6 +91,10 @@ export function TaskDetailClient({
   task,
   projects,
   teamMembers,
+  creatorName,
+  ownerDepartmentName,
+  collaborators = [],
+  attachments = [],
   comments,
   activityLogs,
   dailyProgress,
@@ -90,6 +113,9 @@ export function TaskDetailClient({
     task.actual_hours != null ? String(task.actual_hours) : ""
   );
   const [savingTask, setSavingTask] = React.useState(false);
+
+  const [uploadingFile, setUploadingFile] = React.useState(false);
+  const [removingAttId, setRemovingAttId] = React.useState<string | null>(null);
 
   const [commentText, setCommentText] = React.useState("");
   const [postingComment, setPostingComment] = React.useState(false);
@@ -136,8 +162,8 @@ export function TaskDetailClient({
     }));
   }, [dailyProgress]);
 
+  const ownerProfile = teamMembers.find((m) => m.id === assigneeId) ?? null;
   const overdue = isTaskOverdue(task.deadline_at, task.status);
-  const priorityMeta = PRIORITY_META[task.priority];
 
   async function handleSaveMeta(event: React.FormEvent) {
     event.preventDefault();
@@ -158,6 +184,61 @@ export function TaskDetailClient({
       return;
     }
     toast.success("Task updated.");
+    router.refresh();
+  }
+
+  async function handleUploadAttachment(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error("File exceeds the 25 MB limit.");
+      return;
+    }
+    const supabase = createClient();
+    if (!supabase) {
+      toast.error("Supabase storage is unavailable.");
+      return;
+    }
+
+    setUploadingFile(true);
+    const safeName = file.name.replace(/[^\w.\-]+/g, "_");
+    const path = `${task.id}/${Date.now()}_${safeName}`;
+    const { error: uploadErr } = await supabase.storage
+      .from("task-attachments")
+      .upload(path, file, { upsert: false });
+
+    if (uploadErr) {
+      setUploadingFile(false);
+      toast.error(uploadErr.message || "Failed to upload file.");
+      return;
+    }
+
+    const res = await recordTaskAttachmentAction({
+      taskId: task.id,
+      fileName: file.name,
+      filePath: path,
+      fileSize: file.size,
+      mimeType: file.type,
+    });
+    setUploadingFile(false);
+    if (!res.ok) {
+      toast.error(res.message || "Failed to record attachment.");
+      return;
+    }
+    toast.success(`Uploaded "${file.name}".`);
+    router.refresh();
+  }
+
+  async function handleDeleteAttachment(att: TaskAttachmentWithUrl) {
+    setRemovingAttId(att.id);
+    const res = await deleteTaskAttachmentAction(att.id, task.id, att.file_path);
+    setRemovingAttId(null);
+    if (!res.ok) {
+      toast.error(res.message || "Failed to remove attachment.");
+      return;
+    }
+    toast.success("Attachment deleted.");
     router.refresh();
   }
 
@@ -260,52 +341,98 @@ export function TaskDetailClient({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <Link
           href="/tasks"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           Back to tasks
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="font-mono">
             {task.task_code}
           </Badge>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-              priorityMeta.badgeClass
-            )}
-          >
-            <span className={cn("h-1.5 w-1.5 rounded-full", priorityMeta.dotClass)} />
-            {priorityMeta.label}
-          </span>
-          {overdue && <Badge variant="destructive">Overdue</Badge>}
+          <PriorityBadge priority={priority} />
+          <TaskStatusBadge status={status} overdue={overdue} />
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+      <div className="grid gap-5 xl:grid-cols-3">
+        <div className="space-y-5 xl:col-span-2">
+          {/* Task Overview & People Metadata */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">{task.title}</CardTitle>
-              <CardDescription>
-                Created {formatIST(task.created_at)} (IST) · Deadline:{" "}
-                <span className={cn(overdue && "font-semibold text-rose-600")}>
-                  {formatISTDate(task.deadline_at)}
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg sm:text-xl">{task.title}</CardTitle>
+              <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-3 w-3" />
+                  Created {formatIST(task.created_at)}
+                </span>
+                {task.start_date && <span>· Start: {task.start_date}</span>}
+                <span className={cn(overdue && "font-semibold text-rose-600 dark:text-rose-400")}>
+                  · Deadline: {formatISTDate(task.deadline_at)}
                 </span>
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+              <div className="grid gap-3 rounded-lg border border-border bg-muted/25 p-3 text-xs sm:grid-cols-3">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">Assigned To</p>
+                  {ownerProfile ? (
+                    <div className="flex items-center gap-2">
+                      <UserAvatar
+                        name={ownerProfile.full_name}
+                        avatarUrl={ownerProfile.avatar_url}
+                        size="xs"
+                      />
+                      <span className="font-medium text-foreground">
+                        {ownerProfile.full_name}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">Unassigned</span>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">Assigned By</p>
+                  <p className="flex items-center gap-1.5 font-medium text-foreground">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    {creatorName || "System"}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">Department</p>
+                  <p className="flex items-center gap-1.5 font-medium text-foreground">
+                    <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                    {ownerDepartmentName || "Unassigned"}
+                  </p>
+                </div>
+              </div>
+
+              {collaborators.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-muted-foreground">Collaborators:</span>
+                  {collaborators.map((c) => (
+                    <Badge key={c.id} variant="secondary" className="gap-1">
+                      <UserAvatar name={c.full_name} avatarUrl={c.avatar_url} size="xs" />
+                      {c.full_name}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded-lg border border-border bg-background p-3.5 text-sm leading-relaxed text-foreground whitespace-pre-wrap">
                 {task.description || "No description provided for this task."}
-              </p>
+              </div>
+
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>Completion Progress</span>
-                  <span className="font-medium tabular-nums text-foreground">
+                  <span className="font-semibold tabular-nums text-foreground">
                     {progress}%
                   </span>
                 </div>
@@ -314,11 +441,92 @@ export function TaskDetailClient({
             </CardContent>
           </Card>
 
+          {/* Supporting Documents / Attachments */}
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-3">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Paperclip className="h-4 w-4 text-indigo-500" />
+                  Supporting Documents ({attachments.length})
+                </CardTitle>
+                <CardDescription>
+                  Files and deliverables attached to {task.task_code}.
+                </CardDescription>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+                {uploadingFile ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                Upload Document
+                <input
+                  type="file"
+                  disabled={uploadingFile}
+                  className="sr-only"
+                  onChange={handleUploadAttachment}
+                />
+              </label>
+            </CardHeader>
+            <CardContent>
+              {attachments.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
+                  No supporting documents uploaded yet.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {attachments.map((att) => (
+                    <li
+                      key={att.id}
+                      className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                          <FileText className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {att.file_name}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {Math.max(1, Math.round(att.file_size / 1024))} KB · {att.uploaderName} ·{" "}
+                            {formatISTDate(att.created_at)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {att.signedUrl && (
+                          <Button type="button" size="xs" variant="outline" asChild>
+                            <a href={att.signedUrl} target="_blank" rel="noreferrer">
+                              <Download className="h-3 w-3" />
+                              Download
+                            </a>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={removingAttId === att.id}
+                          aria-label={`Delete ${att.file_name}`}
+                          onClick={() => void handleDeleteAttachment(att)}
+                          className="h-7 w-7 text-muted-foreground hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Everyday Task Progress */}
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <CardTitle className="flex items-center gap-2 text-sm">
                   <CalendarCheck2 className="h-4 w-4 text-[#FF5800]" />
                   Everyday Progress ({dailyProgress.length})
                 </CardTitle>
@@ -328,16 +536,14 @@ export function TaskDetailClient({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {todayLogged ? (
-                  <Badge className="gap-1 bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <Badge variant="success" className="gap-1">
                     <CheckCircle2 className="h-3 w-3" />
                     Logged Today (IST)
                   </Badge>
                 ) : (
                   task.status !== "completed" &&
                   task.status !== "cancelled" && (
-                    <Badge variant="outline" className="border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300">
-                      Pending Today&apos;s Update
-                    </Badge>
+                    <Badge variant="warning">Pending Today&apos;s Update</Badge>
                   )
                 )}
                 {totalLoggedHours > 0 && (
@@ -356,11 +562,11 @@ export function TaskDetailClient({
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="space-y-4">
               {showDpForm && (
                 <form
                   onSubmit={handleSubmitDailyProgress}
-                  className="space-y-3 rounded-xl border border-border/80 bg-muted/30 p-4"
+                  className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
                 >
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1">
@@ -447,40 +653,13 @@ export function TaskDetailClient({
               )}
 
               {progressTrendData.length >= 2 && (
-                <div className="rounded-xl border border-border/70 bg-card/60 p-3">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <div className="rounded-xl border border-border bg-card p-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <TrendingUp className="h-3.5 w-3.5 text-[#FF5800]" />
                     Daily Progress Trajectory
                   </div>
                   <div className="h-36 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={progressTrendData}>
-                        <defs>
-                          <linearGradient id="taskDpGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#FF5800" stopOpacity={0.35} />
-                            <stop offset="95%" stopColor="#FF5800" stopOpacity={0.02} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                        <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                        <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" width={38} />
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: "10px",
-                            border: "1px solid hsl(var(--border))",
-                            background: "hsl(var(--card))",
-                            fontSize: "12px",
-                          }}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="progress"
-                          stroke="#FF5800"
-                          strokeWidth={2}
-                          fill="url(#taskDpGrad)"
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <TaskDetailChartLazy data={progressTrendData} />
                   </div>
                 </div>
               )}
@@ -490,35 +669,35 @@ export function TaskDetailClient({
                   No everyday progress records yet. Log your first daily update above to track day-by-day momentum.
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {dailyProgress.map((entry) => (
                     <div
                       key={entry.id}
-                      className="rounded-xl border border-border/70 bg-muted/20 p-3.5 text-sm"
+                      className="rounded-lg border border-border bg-muted/20 p-3 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="font-mono text-[11px]">
+                          <Badge variant="outline" className="font-mono text-[10px]">
                             {entry.progress_date}
                           </Badge>
-                          <span className="text-xs font-medium text-foreground">
+                          <span className="font-medium text-foreground">
                             {entry.author?.full_name ?? "Team Member"}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex items-center gap-2">
                           {Number(entry.hours_spent) > 0 && (
-                            <span className="rounded bg-muted px-2 py-0.5 tabular-nums text-muted-foreground">
+                            <span className="rounded bg-muted px-1.5 py-0.5 tabular-nums text-muted-foreground">
                               {entry.hours_spent}h
                             </span>
                           )}
-                          <span className="rounded-full bg-[#FFF2EA] px-2 py-0.5 font-semibold tabular-nums text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80]">
+                          <Badge variant="default" className="tabular-nums">
                             {entry.progress_percent}%
-                          </span>
+                          </Badge>
                         </div>
                       </div>
-                      <p className="mt-2 whitespace-pre-wrap text-foreground/90">{entry.work_done}</p>
+                      <p className="mt-1.5 whitespace-pre-wrap text-foreground/90">{entry.work_done}</p>
                       {entry.blockers && (
-                        <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+                        <div className="mt-2 flex items-start gap-1.5 rounded border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
                           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                           <span>
                             <strong>Blocker:</strong> {entry.blockers}
@@ -526,7 +705,7 @@ export function TaskDetailClient({
                         </div>
                       )}
                       {entry.next_step && (
-                        <p className="mt-1.5 text-xs text-muted-foreground">
+                        <p className="mt-1 text-muted-foreground">
                           <strong className="text-foreground/80">Next Plan:</strong> {entry.next_step}
                         </p>
                       )}
@@ -540,7 +719,7 @@ export function TaskDetailClient({
           {/* Comments */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
                 <MessageSquare className="h-4 w-4 text-[#FF5800]" />
                 Discussion ({comments.length})
               </CardTitle>
@@ -569,17 +748,13 @@ export function TaskDetailClient({
                   No comments yet. Start the discussion above.
                 </p>
               ) : (
-                <ul className="space-y-3 border-t border-border pt-4">
+                <ul className="space-y-2.5 border-t border-border pt-4">
                   {comments.map((comment) => (
                     <li
                       key={comment.id}
-                      className="flex items-start gap-3 rounded-lg border border-border/70 p-3"
+                      className="flex items-start gap-3 rounded-lg border border-border p-3"
                     >
-                      <Avatar className="h-7 w-7">
-                        <AvatarFallback className="text-[10px]">
-                          {getInitials(comment.author?.full_name)}
-                        </AvatarFallback>
-                      </Avatar>
+                      <UserAvatar name={comment.author?.full_name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-foreground">
@@ -603,14 +778,14 @@ export function TaskDetailClient({
           {/* Activity Log */}
           <Card>
             <CardHeader>
-              <CardTitle>Activity History</CardTitle>
+              <CardTitle className="text-sm">Activity History</CardTitle>
               <CardDescription>Immutable audit trail for this task.</CardDescription>
             </CardHeader>
             <CardContent>
               {activityLogs.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No activity recorded yet.</p>
               ) : (
-                <ul className="space-y-2.5 text-xs">
+                <ul className="space-y-2 text-xs">
                   {activityLogs.map((log) => (
                     <li
                       key={log.id}
@@ -641,10 +816,10 @@ export function TaskDetailClient({
         </div>
 
         {/* Right Column Controls */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>Task Controls</CardTitle>
+              <CardTitle className="text-sm">Task Controls</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSaveMeta} className="space-y-3.5">
@@ -750,7 +925,6 @@ export function TaskDetailClient({
             </CardContent>
           </Card>
 
-          {/* Reminder */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
@@ -781,7 +955,6 @@ export function TaskDetailClient({
             </CardContent>
           </Card>
 
-          {/* Extension Request */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
@@ -811,7 +984,6 @@ export function TaskDetailClient({
             </CardContent>
           </Card>
 
-          {/* Internal Note (Team Lead+ only) */}
           {canViewInternalNotes && (
             <Card>
               <CardHeader>

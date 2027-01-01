@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Activity,
   ArrowLeft,
@@ -12,15 +11,6 @@ import {
   Gauge,
   Users,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { formatIST, formatISTDate } from "@/lib/timezone";
 import { cn, getInitials, PRIORITY_META } from "@/lib/utils";
 import type { Project, TaskPriority, Team } from "@/types/database";
@@ -28,7 +18,11 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { AnimatedProgressRing, EASE_STANDARD } from "@/components/motion/motion-primitives";
+import { AnimatedProgressRing } from "@/components/motion/motion-primitives";
+import {
+  TeamProjectPerfChartLazy,
+  TeamWorkloadChartLazy,
+} from "@/components/team/team-detail-charts-lazy";
 
 export interface TeamDetailMember {
   id: string;
@@ -94,19 +88,12 @@ export function TeamDetailClient({
   }));
 
   return (
-    <div className="space-y-6">
-      {/* Team Hero Header */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: EASE_STANDARD }}
-        className="relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 surface-elevated"
-      >
+    <div className="space-y-5">
+      {/* Team Header */}
+      <section className="relative overflow-hidden rounded-xl border border-border bg-card p-5">
         <span
-          className="absolute inset-x-0 top-0 h-1.5"
-          style={{
-            background: `linear-gradient(90deg, ${team.color || "#2563EB"}, #7C3AED, #06B6D4)`,
-          }}
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundColor: team.color || "#4F46E5" }}
         />
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
@@ -168,7 +155,7 @@ export function TeamDetailClient({
             </div>
           </div>
         </div>
-      </motion.section>
+      </section>
 
       {/* Performance & Workload Charts */}
       <div className="grid gap-6 xl:grid-cols-2">
@@ -186,22 +173,7 @@ export function TeamDetailClient({
                 No projects assigned to this team yet.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={projectPerfData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid hsl(var(--border))",
-                      background: "hsl(var(--card))",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="completion" name="Completion %" fill="#2563EB" radius={[8, 8, 0, 0]} maxBarSize={36} />
-                </BarChart>
-              </ResponsiveContainer>
+              <TeamProjectPerfChartLazy data={projectPerfData} />
             )}
           </CardContent>
         </Card>
@@ -220,23 +192,7 @@ export function TeamDetailClient({
                 No members assigned to this team yet.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={workloadData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis unit="h" tick={{ fontSize: 11 }} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid hsl(var(--border))",
-                      background: "hsl(var(--card))",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="assignedHours" name="Assigned (h)" fill="#7C3AED" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="capacity" name="Weekly Cap (h)" fill="#06B6D4" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                </BarChart>
-              </ResponsiveContainer>
+              <TeamWorkloadChartLazy data={workloadData} />
             )}
           </CardContent>
         </Card>

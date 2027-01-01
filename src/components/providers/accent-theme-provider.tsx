@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { MotionConfig } from "framer-motion";
 
 export type AccentThemeId =
   | "orange"
@@ -27,83 +26,83 @@ export interface AccentThemePreset {
 export const ACCENT_THEMES: AccentThemePreset[] = [
   {
     id: "orange",
-    name: "Droxcare + Electric",
+    name: "Droxcare Orange",
     primary: "#FF5800",
-    secondary: "#38BDF8",
+    secondary: "#4F46E5",
     soft: "#FFF2EA",
-    gradient: "linear-gradient(135deg, #FF5800 0%, #7C3AED 55%, #2563EB 100%)",
+    gradient: "linear-gradient(135deg, #FF5800 0%, #4F46E5 100%)",
+  },
+  {
+    id: "indigo",
+    name: "Linear Indigo",
+    primary: "#4F46E5",
+    secondary: "#FF5800",
+    soft: "#EEF2FF",
+    gradient: "linear-gradient(135deg, #4338CA 0%, #4F46E5 100%)",
   },
   {
     id: "violet",
-    name: "Electric Violet",
+    name: "ClickUp Violet",
     primary: "#7C3AED",
-    secondary: "#22D3EE",
+    secondary: "#4F46E5",
     soft: "#F5F3FF",
-    gradient: "linear-gradient(135deg, #4F46E5 0%, #7C3AED 52%, #06B6D4 100%)",
+    gradient: "linear-gradient(135deg, #6D28D9 0%, #7C3AED 100%)",
   },
   {
     id: "ocean",
-    name: "Cobalt Cyan",
+    name: "Cobalt Blue",
     primary: "#2563EB",
-    secondary: "#22D3EE",
+    secondary: "#0EA5E9",
     soft: "#EFF6FF",
-    gradient: "linear-gradient(135deg, #1D4ED8 0%, #3B82F6 52%, #06B6D4 100%)",
+    gradient: "linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%)",
   },
   {
     id: "emerald",
     name: "Emerald Teal",
     primary: "#0D9488",
-    secondary: "#34D399",
+    secondary: "#10B981",
     soft: "#F0FDFA",
-    gradient: "linear-gradient(135deg, #0F766E 0%, #0D9488 52%, #22D3EE 100%)",
+    gradient: "linear-gradient(135deg, #0F766E 0%, #0D9488 100%)",
   },
   {
     id: "coral",
-    name: "Crimson Horizon",
+    name: "Crimson",
     primary: "#E11D48",
-    secondary: "#FB923C",
+    secondary: "#FF5800",
     soft: "#FFF1F2",
-    gradient: "linear-gradient(135deg, #BE123C 0%, #F43F5E 52%, #FF5800 100%)",
-  },
-  {
-    id: "indigo",
-    name: "Midnight Indigo",
-    primary: "#4338CA",
-    secondary: "#818CF8",
-    soft: "#EEF2FF",
-    gradient: "linear-gradient(135deg, #312E81 0%, #4338CA 55%, #0EA5E9 100%)",
+    gradient: "linear-gradient(135deg, #BE123C 0%, #E11D48 100%)",
   },
   {
     id: "amber",
     name: "Amber Solar",
     primary: "#D97706",
-    secondary: "#FBBF24",
+    secondary: "#F59E0B",
     soft: "#FFFBEB",
-    gradient: "linear-gradient(135deg, #B45309 0%, #F59E0B 52%, #FB7185 100%)",
+    gradient: "linear-gradient(135deg, #B45309 0%, #D97706 100%)",
   },
   {
     id: "magenta",
-    name: "Cyber Magenta",
+    name: "Berry",
     primary: "#C026D3",
-    secondary: "#38BDF8",
+    secondary: "#7C3AED",
     soft: "#FDF4FF",
-    gradient: "linear-gradient(135deg, #86198F 0%, #D946EF 52%, #2563EB 100%)",
+    gradient: "linear-gradient(135deg, #A21CAF 0%, #C026D3 100%)",
   },
   {
     id: "arctic",
-    name: "Arctic Sapphire",
+    name: "Sky Blue",
     primary: "#0284C7",
-    secondary: "#2DD4BF",
+    secondary: "#2563EB",
     soft: "#F0F9FF",
-    gradient: "linear-gradient(135deg, #0369A1 0%, #0EA5E9 52%, #2DD4BF 100%)",
+    gradient: "linear-gradient(135deg, #0369A1 0%, #0284C7 100%)",
   },
   {
     id: "gold",
-    name: "Obsidian Gold",
+    name: "Slate Gold",
     primary: "#CA8A04",
-    secondary: "#FDE047",
+    secondary: "#FF5800",
     soft: "#FEFCE8",
-    gradient: "linear-gradient(135deg, #854D0E 0%, #CA8A04 52%, #FF5800 100%)",
+    gradient: "linear-gradient(135deg, #A16207 0%, #CA8A04 100%)",
   },
 ];
 
@@ -160,11 +159,9 @@ export function AccentThemeProvider({ children }: { children: React.ReactNode })
   );
 
   return (
-    <MotionConfig reducedMotion="user">
-      <AccentContext.Provider value={{ accent, preset, setAccent }}>
-        {children}
-      </AccentContext.Provider>
-    </MotionConfig>
+    <AccentContext.Provider value={{ accent, preset, setAccent }}>
+      {children}
+    </AccentContext.Provider>
   );
 }
 

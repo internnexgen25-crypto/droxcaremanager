@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowRight,
@@ -51,7 +50,6 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { SelectField } from "@/components/ui/select-field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EASE_STANDARD } from "@/components/motion/motion-primitives";
 import { EmptyState, PageHeader } from "@/components/shared/page-header";
 
 export interface ProjectSummary extends Omit<Project, "owner" | "department" | "creator"> {
@@ -128,8 +126,8 @@ export function ProjectsClient({
     }
 
     return (
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {list.map((project, idx) => {
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {list.map((project) => {
           const pct =
             project.status === "completed"
               ? 100
@@ -150,22 +148,13 @@ export function ProjectsClient({
             project.creatorName ?? project.owner?.full_name ?? null;
 
           return (
-            <motion.div
+            <Card
               key={project.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.28,
-                delay: Math.min(idx * 0.04, 0.28),
-                ease: EASE_STANDARD,
-              }}
+              className={cn(
+                "group relative flex h-full flex-col overflow-hidden transition-colors duration-150 hover:border-indigo-500/45",
+                atRisk && !isCompleted && "hover:border-rose-500/50"
+              )}
             >
-              <Card
-                className={cn(
-                  "group relative flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-blue-500/50 hover:shadow-elevated dark:hover:border-sky-400/40",
-                  atRisk && !isCompleted && "hover:border-rose-500/50"
-                )}
-              >
                 <span
                   className="h-1.5 w-full"
                   style={{
@@ -411,14 +400,13 @@ export function ProjectsClient({
                     </div>
                     <Link
                       href={`/projects/${project.id}`}
-                      className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline dark:text-sky-400"
+                      className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                     >
                       View Details <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
                 </CardContent>
               </Card>
-            </motion.div>
           );
         })}
       </div>

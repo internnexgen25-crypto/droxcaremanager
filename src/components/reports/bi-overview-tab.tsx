@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowRight,
@@ -36,7 +35,7 @@ import { formatIST } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
 import type { ComputedBiDataset } from "@/components/reports/bi-exports";
 import { KpiCard } from "@/components/dashboard/kpi-card";
-import { AnimatedCounter, EASE_STANDARD } from "@/components/motion/motion-primitives";
+import { AnimatedCounter } from "@/components/motion/motion-primitives";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -273,15 +272,12 @@ export function BiOverviewTab({
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
-              {data.insights.map((ins, idx) => {
+              {data.insights.map((ins) => {
                 const st = SEVERITY_STYLES[ins.severity];
                 return (
-                  <motion.div
+                  <div
                     key={ins.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25, delay: Math.min(idx * 0.04, 0.24), ease: EASE_STANDARD }}
-                    className={cn("rounded-2xl border p-4", st.box)}
+                    className={cn("rounded-xl border p-4", st.box)}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -304,7 +300,7 @@ export function BiOverviewTab({
                         Inspect <ArrowRight className="h-3 w-3" />
                       </Link>
                     </div>
-                  </motion.div>
+                  </div>
                 );
               })}
             </div>

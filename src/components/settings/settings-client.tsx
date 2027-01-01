@@ -137,14 +137,14 @@ export function SettingsClient({
             <CardHeader>
               <CardTitle>Theme Mode</CardTitle>
               <CardDescription>
-                Switch between light porcelain surfaces, deep navy dark mode, or follow your OS setting.
+                Switch between clean light surfaces, dark mode, or follow your operating system preference.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-3">
               {[
-                { id: "light", label: "Light Mode", icon: Sun, desc: "Porcelain & crisp cards" },
-                { id: "dark", label: "Dark Mode", icon: Moon, desc: "Deep navy & electric glow" },
-                { id: "system", label: "System Default", icon: Monitor, desc: "Match device theme" },
+                { id: "light", label: "Light Mode", icon: Sun, desc: "Clean neutral & white" },
+                { id: "dark", label: "Dark Mode", icon: Moon, desc: "Low-glare charcoal slate" },
+                { id: "system", label: "System Default", icon: Monitor, desc: "Follow OS setting" },
               ].map((m) => {
                 const Icon = m.icon;
                 const active = theme === m.id;
@@ -157,10 +157,10 @@ export function SettingsClient({
                       toast.success(`Display mode set to ${m.label}`);
                     }}
                     className={cn(
-                      "flex items-center gap-3 rounded-2xl border p-4 text-left transition-all",
+                      "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors",
                       active
-                        ? "border-blue-500 bg-accent/50 shadow-sm"
-                        : "border-border bg-card hover:border-blue-500/40"
+                        ? "border-indigo-500 bg-accent/60"
+                        : "border-border bg-card hover:border-indigo-500/40"
                     )}
                   >
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground">
@@ -203,14 +203,14 @@ export function SettingsClient({
                       toast.success(`Dashboard palette switched to ${t.name}`);
                     }}
                     className={cn(
-                      "flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all hover:-translate-y-0.5",
+                      "flex items-center gap-3 rounded-xl border p-3 text-left transition-colors",
                       active
-                        ? "border-foreground/40 bg-muted/60 shadow-card"
-                        : "border-border/80 bg-card hover:border-blue-500/40"
+                        ? "border-foreground/40 bg-muted/60"
+                        : "border-border bg-card hover:border-indigo-500/40"
                     )}
                   >
                     <span
-                      className="h-10 w-10 shrink-0 rounded-xl shadow-sm"
+                      className="h-9 w-9 shrink-0 rounded-lg"
                       style={{ background: t.gradient }}
                     />
                     <div className="min-w-0 flex-1">

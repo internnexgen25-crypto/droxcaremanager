@@ -23,11 +23,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { cn, getInitials } from "@/lib/utils";
-import {
-  exportBiPdf,
-  exportEmployeesCsv,
-  type ComputedBiDataset,
-} from "@/components/reports/bi-exports";
+import type { ComputedBiDataset } from "@/components/reports/bi-exports";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,8 +117,11 @@ export function BiEmployeesTab({
             size="sm"
             variant="outline"
             onClick={() => {
-              exportEmployeesCsv(data, scopeLabel);
-              toast.success("All-Employee CSV report downloaded.");
+              void (async () => {
+                const { exportEmployeesCsv } = await import("@/components/reports/bi-exports");
+                exportEmployeesCsv(data, scopeLabel);
+                toast.success("All-Employee CSV report downloaded.");
+              })();
             }}
           >
             <Download className="h-3.5 w-3.5" />
@@ -132,12 +131,15 @@ export function BiEmployeesTab({
             type="button"
             size="sm"
             onClick={() => {
-              exportBiPdf(
-                data,
-                scopeLabel,
-                "Droxcare Manager Portal — Multi-Page Executive & All-Employee Report"
-              );
-              toast.success("6+ Page Executive & All-Employee PDF downloaded.");
+              void (async () => {
+                const { exportBiPdf } = await import("@/components/reports/bi-exports");
+                exportBiPdf(
+                  data,
+                  scopeLabel,
+                  "Droxcare Manager Portal — Multi-Page Executive & All-Employee Report"
+                );
+                toast.success("6+ Page Executive & All-Employee PDF downloaded.");
+              })();
             }}
           >
             <FileText className="h-3.5 w-3.5" />

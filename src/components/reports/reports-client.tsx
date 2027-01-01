@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -35,17 +36,45 @@ import {
   type ReportFilterState,
 } from "@/lib/reports-engine";
 import { formatIST } from "@/lib/timezone";
-import { exportBiCsv, exportBiExcel, exportBiPdf, exportEmployeesCsv } from "@/components/reports/bi-exports";
-import { BiOverviewTab } from "@/components/reports/bi-overview-tab";
-import { BiProjectsTab, BiTeamsTab } from "@/components/reports/bi-projects-teams-tabs";
-import { BiEmployeesTab } from "@/components/reports/bi-employees-tab";
-import { BiDailyProgressTab, BiTimelinesTab } from "@/components/reports/bi-daily-timeline-tabs";
-import {
-  BiCustomReportTab,
-  BiMeetingsTab,
-  BiTasksTab,
-  type SavedReportRow,
-} from "@/components/reports/bi-tasks-meetings-custom-tabs";
+import { DashboardSkeleton } from "@/components/shared/loading-skeleton";
+import type { SavedReportRow } from "@/components/reports/bi-tasks-meetings-custom-tabs";
+
+const BiOverviewTab = dynamic(
+  () => import("@/components/reports/bi-overview-tab").then((m) => m.BiOverviewTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiProjectsTab = dynamic(
+  () => import("@/components/reports/bi-projects-teams-tabs").then((m) => m.BiProjectsTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiTeamsTab = dynamic(
+  () => import("@/components/reports/bi-projects-teams-tabs").then((m) => m.BiTeamsTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiEmployeesTab = dynamic(
+  () => import("@/components/reports/bi-employees-tab").then((m) => m.BiEmployeesTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiDailyProgressTab = dynamic(
+  () => import("@/components/reports/bi-daily-timeline-tabs").then((m) => m.BiDailyProgressTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiTimelinesTab = dynamic(
+  () => import("@/components/reports/bi-daily-timeline-tabs").then((m) => m.BiTimelinesTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiTasksTab = dynamic(
+  () => import("@/components/reports/bi-tasks-meetings-custom-tabs").then((m) => m.BiTasksTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiMeetingsTab = dynamic(
+  () => import("@/components/reports/bi-tasks-meetings-custom-tabs").then((m) => m.BiMeetingsTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
+const BiCustomReportTab = dynamic(
+  () => import("@/components/reports/bi-tasks-meetings-custom-tabs").then((m) => m.BiCustomReportTab),
+  { ssr: false, loading: () => <DashboardSkeleton /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -174,8 +203,11 @@ export function ReportsClient({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => {
-                    exportBiPdf(computed, scopeLabel);
-                    toast.success("6+ Page Executive & All-Employee PDF downloaded.");
+                    void (async () => {
+                      const { exportBiPdf } = await import("@/components/reports/bi-exports");
+                      exportBiPdf(computed, scopeLabel);
+                      toast.success("6+ Page Executive & All-Employee PDF downloaded.");
+                    })();
                   }}
                 >
                   <FileText className="text-rose-500" />
@@ -183,8 +215,11 @@ export function ReportsClient({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
-                    exportBiExcel(computed, scopeLabel);
-                    toast.success("Multi-sheet Excel workbook exported.");
+                    void (async () => {
+                      const { exportBiExcel } = await import("@/components/reports/bi-exports");
+                      exportBiExcel(computed, scopeLabel);
+                      toast.success("Multi-sheet Excel workbook exported.");
+                    })();
                   }}
                 >
                   <FileSpreadsheet className="text-emerald-600" />
@@ -192,8 +227,11 @@ export function ReportsClient({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
-                    exportEmployeesCsv(computed, scopeLabel);
-                    toast.success("All Employees CSV exported.");
+                    void (async () => {
+                      const { exportEmployeesCsv } = await import("@/components/reports/bi-exports");
+                      exportEmployeesCsv(computed, scopeLabel);
+                      toast.success("All Employees CSV exported.");
+                    })();
                   }}
                 >
                   <Users className="text-[#FF5800]" />
@@ -201,8 +239,11 @@ export function ReportsClient({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
-                    exportBiCsv(computed, scopeLabel);
-                    toast.success("Project metrics CSV exported.");
+                    void (async () => {
+                      const { exportBiCsv } = await import("@/components/reports/bi-exports");
+                      exportBiCsv(computed, scopeLabel);
+                      toast.success("Project metrics CSV exported.");
+                    })();
                   }}
                 >
                   <Download className="text-blue-500" />

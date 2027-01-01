@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   Bell,
   Check,
@@ -112,43 +111,47 @@ export function MyWorkspaceClient({
         description="Manage your private personal task scheduler, profile details, and personalized dashboard colors."
       />
 
-      {/* Profile Gradient Header Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-2xl p-6 text-white shadow-elevated"
-        style={{ background: preset.gradient }}
-      >
+      {/* Profile Overview Header Card */}
+      <div className="relative overflow-hidden rounded-xl border border-border bg-card p-5">
+        <span
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundColor: preset.primary }}
+        />
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Avatar className="h-14 w-14 border-2 border-white/40 bg-white/20 text-white">
+          <div className="flex items-center gap-3.5">
+            <Avatar className="h-12 w-12 border border-border">
               {profile.avatar_url && (
                 <AvatarImage src={profile.avatar_url} alt={profile.full_name} />
               )}
-              <AvatarFallback className="bg-white/20 text-lg font-bold text-white">
+              <AvatarFallback className="text-sm font-semibold">
                 {getInitials(profile.full_name)}
               </AvatarFallback>
             </Avatar>
             <div>
-              <h2 className="text-xl font-bold tracking-tight">{profile.full_name}</h2>
-              <p className="text-xs text-white/90">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">{profile.full_name}</h2>
+              <p className="text-xs text-muted-foreground">
                 {profile.designation || roleMeta.label} · {email}
               </p>
-              <span className="mt-1.5 inline-flex items-center rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              <span
+                className={cn(
+                  "mt-1 inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium",
+                  roleMeta.badgeClass
+                )}
+              >
                 {roleMeta.label}
               </span>
             </div>
           </div>
-          <div className="rounded-xl bg-black/20 px-4 py-2.5 text-center backdrop-blur-sm">
-            <p className="text-2xl font-extrabold leading-none tabular-nums">
+          <div className="rounded-lg border border-border bg-muted/40 px-4 py-2 text-center">
+            <p className="text-xl font-semibold leading-none tabular-nums text-foreground">
               {doneCount}/{personalTasks.length}
             </p>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-white/85">
+            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
               Personal Done
             </p>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       <Tabs defaultValue="tasks">
         <TabsList>

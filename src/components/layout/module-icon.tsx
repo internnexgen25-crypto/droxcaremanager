@@ -1,6 +1,8 @@
 import {
   LayoutDashboard,
   CheckSquare,
+  ListTodo,
+  Send,
   Kanban,
   Calendar,
   FolderKanban,
@@ -25,6 +27,8 @@ import type { NavItem } from "@/lib/navigation";
 const ICON_MAP: Record<NavItem["icon"], LucideIcon> = {
   LayoutDashboard,
   CheckSquare,
+  ListTodo,
+  Send,
   Kanban,
   Calendar,
   FolderKanban,

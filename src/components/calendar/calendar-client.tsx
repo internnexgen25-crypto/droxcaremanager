@@ -3,9 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   addMonths,
+  addWeeks,
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
@@ -14,12 +14,14 @@ import {
   startOfMonth,
   startOfWeek,
   subMonths,
+  subWeeks,
 } from "date-fns";
 import {
   AlertTriangle,
   Bell,
   BellRing,
   Calendar as CalendarIcon,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   ChevronLeft,
@@ -94,12 +96,11 @@ export function CalendarClient({
   const todayKey = toISTIsoDate(new Date());
   const [selectedDay, setSelectedDay] = React.useState<string>(todayKey);
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("all");
+  const [activeTab, setActiveTab] = React.useState<"month" | "week" | "timeline">("month");
 
-  // Controlled Schedule Meeting Modal (opens with selected/clicked day prefilled)
   const [meetingModalOpen, setMeetingModalOpen] = React.useState(false);
   const [meetingModalDate, setMeetingModalDate] = React.useState(todayKey);
 
-  // Reminder modal
   const [remOpen, setRemOpen] = React.useState(false);
   const [remTaskId, setRemTaskId] = React.useState(tasks[0]?.id ?? "");
   const [remType, setRemType] = React.useState<ReminderType>("1_day_before");
@@ -111,6 +112,10 @@ export function CalendarClient({
   const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
   const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
   const days = eachDayOfInterval({ start: gridStart, end: gridEnd });
+
+  const weekStart = startOfWeek(cursor, { weekStartsOn: 1 });
+  const weekEnd = endOfWeek(cursor, { weekStartsOn: 1 });
+  const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
   const currentMonthPrefix = format(cursor, "yyyy-MM");
 
   const showTasks = typeFilter === "all" || typeFilter === "tasks";
@@ -152,7 +157,6 @@ export function CalendarClient({
     return map;
   }, [followUps]);
 
-  // Month stats for top KPI strip
   const monthTasks = tasks.filter(
     (t) => t.deadline_at && toISTIsoDate(new Date(t.deadline_at)).startsWith(currentMonthPrefix)
   );
@@ -167,7 +171,6 @@ export function CalendarClient({
     (t) => t.priority === "urgent" && t.status !== "completed" && t.status !== "cancelled"
   ).length;
 
-  // Timeline items grouped chronologically by IST date
   const timelineGroups = React.useMemo(() => {
     type TimelineItem = {
       id: string;
@@ -261,7 +264,7 @@ export function CalendarClient({
   async function handleCopy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(`${label} copied!`);
+      toast.success(`${label} copied.`);
     } catch {
       toast.error("Unable to copy to clipboard.");
     }
@@ -289,7 +292,7 @@ export function CalendarClient({
       toast.error(res.message || "Could not create reminder.");
       return;
     }
-    toast.success("Reminder scheduled (in-app & email ready)!");
+    toast.success("Reminder scheduled.");
     setRemOpen(false);
     router.refresh();
   }
@@ -304,16 +307,170 @@ export function CalendarClient({
     ? selectedDay
     : format(selectedDayDateObj, "EEEE, dd MMM yyyy");
 
+  function renderDayAgendaPanel() {
+    return (
+      <Card className="flex flex-col xl:col-span-4 2xl:col-span-3">
+        <CardHeader className="border-b border-border pb-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold">{selectedDayLabel}</CardTitle>
+                {selectedDay === todayKey && <Badge variant="orange">Today</Badge>}
+              </div>
+              <CardDescription className="mt-0.5 text-xs">
+                {selTotal} scheduled item{selTotal === 1 ? "" : "s"} (IST)
+              </CardDescription>
+            </div>
+          </div>
+
+          {canManageMeetings && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openScheduleForDay(selectedDay)}
+              className="mt-2.5 w-full"
+            >
+              <CalendarPlus className="h-3.5 w-3.5 text-[#FF5800]" />
+              Schedule Meeting on {selectedDay}
+            </Button>
+          )}
+        </CardHeader>
+
+        <CardContent className="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs">
+          {selTotal === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 py-10 text-center">
+              <CalendarIcon className="h-6 w-6 text-muted-foreground/50" />
+              <p className="mt-2 font-medium text-foreground">Clear day</p>
+              <p className="mt-0.5 max-w-[200px] text-[11px] text-muted-foreground">
+                No tasks, meetings, or follow-ups scheduled for this date.
+              </p>
+            </div>
+          ) : (
+            <>
+              {selMeetings.map((m) => {
+                const gen = MEETING_GENERATORS[m.provider];
+                const mId = extractMeetingId(m.meeting_url, m.provider, m.external_meeting_id);
+                return (
+                  <div
+                    key={m.id}
+                    className="space-y-2 rounded-lg border border-border bg-card p-3"
+                    style={{ borderLeft: `3px solid ${gen.color}` }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-foreground">{m.title}</p>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium",
+                          gen.badgeClass
+                        )}
+                      >
+                        {gen.shortLabel}
+                      </span>
+                    </div>
+                    <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <Clock className="h-3 w-3 text-[#FF5800]" />
+                      {formatIST(m.start_at, "hh:mm a")} – {formatIST(m.end_at, "hh:mm a")} IST
+                    </p>
+                    {mId && (
+                      <div className="flex items-center justify-between rounded bg-muted/50 px-2 py-1">
+                        <span className="font-mono text-[11px] font-medium text-foreground">
+                          ID: {mId}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(mId, "Meeting ID")}
+                          className="inline-flex items-center gap-1 text-[10px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
+                          <Copy className="h-3 w-3" /> Copy
+                        </button>
+                      </div>
+                    )}
+                    {m.meeting_url && (
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <Button asChild size="xs" className="flex-1">
+                          <a href={m.meeting_url} target="_blank" rel="noreferrer">
+                            Join Call <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => void handleCopy(m.meeting_url!, "Meeting link")}
+                        >
+                          <Copy className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {selTasks.map((t) => {
+                const meta = PRIORITY_META[t.priority];
+                return (
+                  <Link
+                    key={t.id}
+                    href={`/tasks/${t.id}`}
+                    className="block space-y-1.5 rounded-lg border border-border bg-card p-3 transition-colors hover:border-indigo-500/50"
+                    style={{ borderLeft: `3px solid ${meta.color}` }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        {t.task_code}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                          meta.badgeClass
+                        )}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+                    <p className="font-medium text-foreground">{t.title}</p>
+                    <div className="flex items-center gap-2">
+                      <Progress value={t.progress_percent} className="h-1.5" />
+                      <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                        {t.progress_percent}%
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+
+              {selFollowUps.map((f) => (
+                <Link
+                  key={f.id}
+                  href="/follow-ups"
+                  className="block rounded-lg border border-amber-200 bg-amber-50/60 p-3 transition-colors hover:border-amber-400 dark:border-amber-800/60 dark:bg-amber-950/30"
+                >
+                  <p className="font-medium text-amber-900 dark:text-amber-200">
+                    {f.instructions}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                    {formatIST(f.follow_up_at, "hh:mm a")} IST · Follow-up
+                  </p>
+                </Link>
+              ))}
+            </>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Calendar & Timeline"
-        description="Unified IST schedule combining tasks, meetings (Generate → Copy → Paste), follow-ups, and automated email reminders."
+        description="Unified IST schedule combining task deadlines, meetings, follow-ups, and automated reminders."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
               <a href="https://meet.google.com/new" target="_blank" rel="noreferrer">
-                <Video className="h-3.5 w-3.5 text-teal-600" />
+                <Video className="h-3.5 w-3.5 text-emerald-600" />
                 Generate GMeet
               </a>
             </Button>
@@ -336,7 +493,7 @@ export function CalendarClient({
                 <DialogHeader>
                   <DialogTitle>Schedule Automated Reminder</DialogTitle>
                   <DialogDescription>
-                    Send timed alerts in-app and via your Droxcare branded email service.
+                    Send timed alerts in-app and via email before a task deadline.
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSaveReminder} className="space-y-4">
@@ -387,7 +544,6 @@ export function CalendarClient({
         }
       />
 
-      {/* Shared Generate -> Copy -> Paste Meeting Dialog */}
       {canManageMeetings && (
         <ScheduleMeetingDialog
           teamMembers={teamMembers}
@@ -401,97 +557,90 @@ export function CalendarClient({
         />
       )}
 
-      {/* Calendar Summary KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="relative overflow-hidden border-border/80">
-          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FF5800] to-[#FFAC80]" />
-          <CardContent className="flex items-center justify-between p-4 pt-5">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Tasks ({format(cursor, "MMM")})
-              </p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
-                {monthTasks.length}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {monthCompletedTasks} completed this month
-              </p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF2EA] text-[#FF5800] dark:bg-[#FF5800]/20">
-              <CheckCircle2 className="h-5 w-5" />
-            </span>
-          </CardContent>
-        </Card>
+      {/* Clean Summary KPI Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              Tasks ({format(cursor, "MMM")})
+            </p>
+            <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
+              {monthTasks.length}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {monthCompletedTasks} completed this month
+            </p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FFF2EA] text-[#FF5800] dark:bg-[#FF5800]/15">
+            <CheckCircle2 className="h-4 w-4" />
+          </span>
+        </div>
 
-        <Card className="relative overflow-hidden border-border/80">
-          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-500 to-blue-600" />
-          <CardContent className="flex items-center justify-between p-4 pt-5">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Meetings ({format(cursor, "MMM")})
-              </p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
-                {monthMeetings.length}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Active GMeet, Zoom &amp; Teams</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
-              <Video className="h-5 w-5" />
-            </span>
-          </CardContent>
-        </Card>
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              Meetings ({format(cursor, "MMM")})
+            </p>
+            <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
+              {monthMeetings.length}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Google Meet, Zoom &amp; Teams</p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+            <Video className="h-4 w-4" />
+          </span>
+        </div>
 
-        <Card className="relative overflow-hidden border-border/80">
-          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />
-          <CardContent className="flex items-center justify-between p-4 pt-5">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Follow-ups ({format(cursor, "MMM")})
-              </p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
-                {monthFollowUps.length}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Scheduled check-ins</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-300">
-              <BellRing className="h-5 w-5" />
-            </span>
-          </CardContent>
-        </Card>
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              Follow-ups ({format(cursor, "MMM")})
+            </p>
+            <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">
+              {monthFollowUps.length}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Scheduled check-ins</p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+            <BellRing className="h-4 w-4" />
+          </span>
+        </div>
 
-        <Card className="relative overflow-hidden border-border/80">
-          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-600 to-red-400" />
-          <CardContent className="flex items-center justify-between p-4 pt-5">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Urgent Open Tasks
-              </p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
-                {urgentOpenCount}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Requiring immediate attention</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
-              <AlertTriangle className="h-5 w-5" />
-            </span>
-          </CardContent>
-        </Card>
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3.5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Urgent Open Tasks</p>
+            <p className="mt-0.5 text-xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+              {urgentOpenCount}
+            </p>
+            <p className="text-[11px] text-muted-foreground">High priority deliverables</p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+            <AlertTriangle className="h-4 w-4" />
+          </span>
+        </div>
       </div>
 
-      <Tabs defaultValue="calendar" className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as typeof activeTab)}
+        className="space-y-4"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
-            <TabsTrigger value="calendar" className="gap-1.5">
+            <TabsTrigger value="month" className="gap-1.5">
               <CalendarIcon className="h-3.5 w-3.5" />
-              Monthly Calendar
+              Month
+            </TabsTrigger>
+            <TabsTrigger value="week" className="gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5" />
+              Week
             </TabsTrigger>
             <TabsTrigger value="timeline" className="gap-1.5">
               <GanttChart className="h-3.5 w-3.5" />
-              Chronological Timeline ({totalTimelineCount})
+              Timeline ({totalTimelineCount})
             </TabsTrigger>
           </TabsList>
 
-          {/* Type Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -506,10 +655,10 @@ export function CalendarClient({
                 type="button"
                 onClick={() => setTypeFilter(f.id)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-semibold transition-all",
+                  "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
                   typeFilter === f.id
-                    ? "border-[#FF5800] bg-[#FF5800] text-white shadow-sm"
-                    : "border-border bg-card text-muted-foreground hover:border-[#FF5800]/45 hover:text-foreground"
+                    ? "border-indigo-600 bg-indigo-600 text-white"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
                 )}
               >
                 {f.label}
@@ -518,16 +667,16 @@ export function CalendarClient({
           </div>
         </div>
 
-        {/* MONTHLY CALENDAR VIEW */}
-        <TabsContent value="calendar" className="grid gap-6 xl:grid-cols-12">
-          <Card className="xl:col-span-8 2xl:col-span-9 overflow-hidden shadow-card">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 bg-muted/20 px-5 py-4">
+        {/* MONTHLY VIEW */}
+        <TabsContent value="month" className="grid gap-4 xl:grid-cols-12">
+          <Card className="overflow-hidden xl:col-span-8 2xl:col-span-9">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border bg-muted/25 px-4 py-3">
               <div>
-                <CardTitle className="text-xl font-extrabold tracking-tight">
+                <CardTitle className="text-base font-semibold">
                   {format(cursor, "MMMM yyyy")}
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Click any day to inspect agenda · Hover a day to quick-book a meeting
+                  Click any date to inspect scheduled tasks, meetings, and follow-ups.
                 </CardDescription>
               </div>
               <div className="flex items-center gap-1.5">
@@ -535,7 +684,6 @@ export function CalendarClient({
                   type="button"
                   variant="outline"
                   size="icon"
-                  disableMotion
                   className="h-8 w-8"
                   onClick={() => setCursor((prev) => subMonths(prev, 1))}
                   aria-label="Previous month"
@@ -546,7 +694,6 @@ export function CalendarClient({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disableMotion
                   onClick={() => {
                     setCursor(new Date());
                     setSelectedDay(todayKey);
@@ -558,7 +705,6 @@ export function CalendarClient({
                   type="button"
                   variant="outline"
                   size="icon"
-                  disableMotion
                   className="h-8 w-8"
                   onClick={() => setCursor((prev) => addMonths(prev, 1))}
                   aria-label="Next month"
@@ -571,302 +717,273 @@ export function CalendarClient({
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <div className="min-w-[680px]">
-                  <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <div className="grid grid-cols-7 border-b border-border bg-muted/35 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {WEEKDAYS.map((d) => (
-                      <div key={d} className="py-2.5">
+                      <div key={d} className="py-2">
                         {d}
                       </div>
                     ))}
                   </div>
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={format(cursor, "yyyy-MM")}
-                      initial={{ opacity: 0, x: 12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -12 }}
-                      transition={{ duration: 0.22 }}
-                      className="grid grid-cols-7"
-                    >
-                      {days.map((day) => {
-                        const key = format(day, "yyyy-MM-dd");
-                        const dTasks = showTasks ? tasksByDay.get(key) ?? [] : [];
-                        const dMeetings = showMeetings ? meetingsByDay.get(key) ?? [] : [];
-                        const dFus = showFollowUps ? followUpsByDay.get(key) ?? [] : [];
-                        const dayTotal = dTasks.length + dMeetings.length + dFus.length;
-                        const inMonth = isSameMonth(day, cursor);
-                        const isToday = key === todayKey;
-                        const isSelected = key === selectedDay;
+                  <div className="grid grid-cols-7">
+                    {days.map((day) => {
+                      const key = format(day, "yyyy-MM-dd");
+                      const dTasks = showTasks ? tasksByDay.get(key) ?? [] : [];
+                      const dMeetings = showMeetings ? meetingsByDay.get(key) ?? [] : [];
+                      const dFus = showFollowUps ? followUpsByDay.get(key) ?? [] : [];
+                      const dayTotal = dTasks.length + dMeetings.length + dFus.length;
+                      const inMonth = isSameMonth(day, cursor);
+                      const isToday = key === todayKey;
+                      const isSelected = key === selectedDay;
 
-                        return (
-                          <div
-                            key={key}
-                            onClick={() => setSelectedDay(key)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                setSelectedDay(key);
-                              }
-                            }}
-                            className={cn(
-                              "group relative min-h-[118px] cursor-pointer border-b border-r border-border/60 p-2 text-left align-top transition-all hover:bg-[#FFF2EA]/45 dark:hover:bg-[#FF5800]/10",
-                              !inMonth && "bg-muted/25 text-muted-foreground/55",
-                              isSelected &&
-                                "bg-[#FFF2EA]/75 ring-2 ring-inset ring-[#FF5800] dark:bg-[#FF5800]/15"
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span
-                                className={cn(
-                                  "inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-xs font-bold tabular-nums",
-                                  isToday
-                                    ? "bg-gradient-to-br from-[#FF5800] to-[#FF8A47] text-white shadow-sm ring-2 ring-[#FF5800]/25"
-                                    : isSelected
-                                      ? "bg-[#121214] text-white dark:bg-white dark:text-[#121214]"
-                                      : "text-foreground"
-                                )}
-                              >
-                                {format(day, "d")}
-                              </span>
+                      return (
+                        <div
+                          key={key}
+                          onClick={() => setSelectedDay(key)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedDay(key);
+                            }
+                          }}
+                          className={cn(
+                            "group relative min-h-[108px] cursor-pointer border-b border-r border-border/70 p-2 text-left align-top transition-colors hover:bg-muted/40",
+                            !inMonth && "bg-muted/20 text-muted-foreground/50",
+                            isSelected && "bg-indigo-50/60 ring-2 ring-inset ring-indigo-500 dark:bg-indigo-950/25"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={cn(
+                                "inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums",
+                                isToday
+                                  ? "bg-[#FF5800] text-white"
+                                  : isSelected
+                                    ? "bg-foreground text-background"
+                                    : "text-foreground"
+                              )}
+                            >
+                              {format(day, "d")}
+                            </span>
 
-                              <div className="flex items-center gap-1">
-                                {dayTotal > 0 && (
-                                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-muted-foreground">
-                                    {dayTotal}
-                                  </span>
-                                )}
-                                {canManageMeetings && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedDay(key);
-                                      openScheduleForDay(key);
-                                    }}
-                                    title={`Schedule meeting on ${key}`}
-                                    className="hidden h-5 w-5 items-center justify-center rounded-full bg-[#FF5800] text-white shadow-sm transition-transform hover:scale-110 group-hover:inline-flex"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="mt-1.5 space-y-1">
-                              {dMeetings.slice(0, 2).map((m) => {
-                                const gen = MEETING_GENERATORS[m.provider];
-                                return (
-                                  <div
-                                    key={m.id}
-                                    className="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm"
-                                    style={{ backgroundColor: gen.color }}
-                                  >
-                                    <Video className="h-2.5 w-2.5 shrink-0" />
-                                    <span className="truncate">{m.title}</span>
-                                  </div>
-                                );
-                              })}
-                              {dTasks.slice(0, 2).map((t) => {
-                                const m = PRIORITY_META[t.priority];
-                                return (
-                                  <div
-                                    key={t.id}
-                                    className="truncate rounded border border-border/60 border-l-[3px] bg-background/95 px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-sm dark:bg-[#1B1319]"
-                                    style={{ borderLeftColor: m.color }}
-                                  >
-                                    {t.title}
-                                  </div>
-                                );
-                              })}
-                              {dFus.slice(0, 1).map((f) => (
-                                <div
-                                  key={f.id}
-                                  className="truncate rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950/70 dark:text-amber-200"
+                            <div className="flex items-center gap-1">
+                              {dayTotal > 0 && (
+                                <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-muted-foreground">
+                                  {dayTotal}
+                                </span>
+                              )}
+                              {canManageMeetings && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedDay(key);
+                                    openScheduleForDay(key);
+                                  }}
+                                  title={`Schedule meeting on ${key}`}
+                                  className="hidden h-5 w-5 items-center justify-center rounded bg-[#FF5800] text-white group-hover:inline-flex"
                                 >
-                                  Bell: {f.instructions}
-                                </div>
-                              ))}
-                              {dayTotal > 4 && (
-                                <p className="text-[10px] font-bold text-[#FF5800]">
-                                  +{dayTotal - 4} more
-                                </p>
+                                  <Plus className="h-3 w-3" />
+                                </button>
                               )}
                             </div>
                           </div>
-                        );
-                      })}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
 
-          {/* Right Day Agenda Inspector */}
-          <Card className="flex flex-col xl:col-span-4 2xl:col-span-3 shadow-card">
-            <CardHeader className="border-b border-border/70 bg-muted/20 pb-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-base font-bold">{selectedDayLabel}</CardTitle>
-                    {selectedDay === todayKey && (
-                      <Badge variant="orange" className="text-[10px]">
-                        Today
-                      </Badge>
-                    )}
+                          <div className="mt-1.5 space-y-1">
+                            {dMeetings.slice(0, 2).map((m) => {
+                              const gen = MEETING_GENERATORS[m.provider];
+                              return (
+                                <div
+                                  key={m.id}
+                                  className="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[10px] font-medium text-white"
+                                  style={{ backgroundColor: gen.color }}
+                                >
+                                  <Video className="h-2.5 w-2.5 shrink-0" />
+                                  <span className="truncate">{m.title}</span>
+                                </div>
+                              );
+                            })}
+                            {dTasks.slice(0, 2).map((t) => {
+                              const m = PRIORITY_META[t.priority];
+                              return (
+                                <div
+                                  key={t.id}
+                                  className="truncate rounded border border-border border-l-[3px] bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                                  style={{ borderLeftColor: m.color }}
+                                >
+                                  {t.title}
+                                </div>
+                              );
+                            })}
+                            {dFus.slice(0, 1).map((f) => (
+                              <div
+                                key={f.id}
+                                className="truncate rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950/70 dark:text-amber-200"
+                              >
+                                {f.instructions}
+                              </div>
+                            ))}
+                            {dayTotal > 4 && (
+                              <p className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                +{dayTotal - 4} more
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <CardDescription className="mt-0.5 text-xs">
-                    {selTotal} scheduled item{selTotal === 1 ? "" : "s"} (IST)
-                  </CardDescription>
                 </div>
               </div>
-
-              {canManageMeetings && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => openScheduleForDay(selectedDay)}
-                  className="mt-2.5 w-full gap-1.5 border-[#FF5800]/40 text-[#FF5800] hover:bg-[#FFF2EA] dark:text-[#FFAC80] dark:hover:bg-[#FF5800]/15"
-                >
-                  <CalendarPlus className="h-3.5 w-3.5" />
-                  Schedule Meeting on {selectedDay}
-                </Button>
-              )}
-            </CardHeader>
-
-            <CardContent className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
-              {selTotal === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 py-12 text-center">
-                  <CalendarIcon className="h-7 w-7 text-muted-foreground/50" />
-                  <p className="mt-2 font-semibold text-foreground">Clear day</p>
-                  <p className="mt-0.5 max-w-[200px] text-[11px] text-muted-foreground">
-                    No tasks, meetings, or follow-ups scheduled for this date.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {selMeetings.map((m) => {
-                    const gen = MEETING_GENERATORS[m.provider];
-                    const mId = extractMeetingId(m.meeting_url, m.provider, m.external_meeting_id);
-                    return (
-                      <div
-                        key={m.id}
-                        className="space-y-2 rounded-xl border border-border bg-card p-3 shadow-sm"
-                        style={{ borderLeft: `4px solid ${gen.color}` }}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-foreground">{m.title}</p>
-                          <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold", gen.badgeClass)}>
-                            {gen.shortLabel}
-                          </span>
-                        </div>
-                        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                          <Clock className="h-3 w-3 text-[#FF5800]" />
-                          {formatIST(m.start_at, "hh:mm a")} – {formatIST(m.end_at, "hh:mm a")} IST
-                        </p>
-                        {mId && (
-                          <div className="flex items-center justify-between rounded-lg bg-muted/50 px-2.5 py-1.5">
-                            <span className="font-mono text-[11px] font-bold text-foreground">
-                              ID: {mId}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => void handleCopy(mId, "Meeting ID")}
-                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#FF5800] hover:underline"
-                            >
-                              <Copy className="h-3 w-3" /> Copy
-                            </button>
-                          </div>
-                        )}
-                        {m.meeting_url && (
-                          <div className="flex items-center gap-2 pt-0.5">
-                            <Button asChild size="sm" className="h-7 flex-1 text-xs">
-                              <a href={m.meeting_url} target="_blank" rel="noreferrer">
-                                Join Call <ExternalLink className="h-3 w-3" />
-                              </a>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disableMotion
-                              onClick={() => void handleCopy(m.meeting_url!, "Meeting link")}
-                              className="h-7 px-2 text-xs"
-                            >
-                              <Copy className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {selTasks.map((t) => {
-                    const meta = PRIORITY_META[t.priority];
-                    return (
-                      <Link
-                        key={t.id}
-                        href={`/tasks/${t.id}`}
-                        className="block space-y-1.5 rounded-xl border border-border bg-card p-3 transition-all hover:border-[#FF5800] hover:shadow-sm"
-                        style={{ borderLeft: `4px solid ${meta.color}` }}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] text-muted-foreground">
-                            {t.task_code}
-                          </span>
-                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", meta.badgeClass)}>
-                            {meta.label}
-                          </span>
-                        </div>
-                        <p className="font-semibold text-foreground">{t.title}</p>
-                        <div className="flex items-center gap-2 pt-0.5">
-                          <Progress value={t.progress_percent} className="h-1.5" />
-                          <span className="text-[10px] font-bold tabular-nums text-muted-foreground">
-                            {t.progress_percent}%
-                          </span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-
-                  {selFollowUps.map((f) => (
-                    <Link
-                      key={f.id}
-                      href="/follow-ups"
-                      className="block rounded-xl border border-amber-200 bg-amber-50/70 p-3 transition-colors hover:border-amber-400 dark:border-amber-800 dark:bg-amber-950/30"
-                    >
-                      <p className="font-semibold text-amber-900 dark:text-amber-200">
-                        {f.instructions}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
-                        {formatIST(f.follow_up_at, "hh:mm a")} IST · Follow-up
-                      </p>
-                    </Link>
-                  ))}
-                </>
-              )}
             </CardContent>
           </Card>
+
+          {renderDayAgendaPanel()}
         </TabsContent>
 
-        {/* CHRONOLOGICAL TIMELINE VIEW */}
+        {/* WEEKLY VIEW */}
+        <TabsContent value="week" className="grid gap-4 xl:grid-cols-12">
+          <Card className="overflow-hidden xl:col-span-8 2xl:col-span-9">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border bg-muted/25 px-4 py-3">
+              <div>
+                <CardTitle className="text-base font-semibold">
+                  Week of {format(weekStart, "dd MMM")} – {format(weekEnd, "dd MMM yyyy")}
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  7-day detailed execution focus board.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setCursor((prev) => subWeeks(prev, 1))}
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setCursor(new Date());
+                    setSelectedDay(todayKey);
+                  }}
+                >
+                  This Week
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setCursor((prev) => addWeeks(prev, 1))}
+                  aria-label="Next week"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              <div className="grid divide-y divide-border md:grid-cols-7 md:divide-x md:divide-y-0">
+                {weekDays.map((day) => {
+                  const key = format(day, "yyyy-MM-dd");
+                  const dTasks = showTasks ? tasksByDay.get(key) ?? [] : [];
+                  const dMeetings = showMeetings ? meetingsByDay.get(key) ?? [] : [];
+                  const dFus = showFollowUps ? followUpsByDay.get(key) ?? [] : [];
+                  const isToday = key === todayKey;
+                  const isSelected = key === selectedDay;
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => setSelectedDay(key)}
+                      className={cn(
+                        "min-h-[260px] cursor-pointer p-2.5 transition-colors hover:bg-muted/30",
+                        isSelected && "bg-indigo-50/40 dark:bg-indigo-950/20"
+                      )}
+                    >
+                      <div className="mb-2 flex items-center justify-between border-b border-border/70 pb-1.5">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {format(day, "EEE")}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-xs font-semibold",
+                            isToday
+                              ? "bg-[#FF5800] text-white"
+                              : isSelected
+                                ? "bg-foreground text-background"
+                                : "text-foreground"
+                          )}
+                        >
+                          {format(day, "d")}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5 text-[11px]">
+                        {dMeetings.map((m) => (
+                          <div
+                            key={m.id}
+                            className="rounded px-1.5 py-1 font-medium text-white"
+                            style={{ backgroundColor: MEETING_GENERATORS[m.provider].color }}
+                          >
+                            <p className="truncate">{m.title}</p>
+                            <p className="text-[10px] opacity-85">{formatIST(m.start_at, "hh:mm a")}</p>
+                          </div>
+                        ))}
+                        {dTasks.map((t) => (
+                          <Link
+                            key={t.id}
+                            href={`/tasks/${t.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="block rounded border border-border border-l-[3px] bg-card px-1.5 py-1 hover:border-indigo-500"
+                            style={{ borderLeftColor: PRIORITY_META[t.priority].color }}
+                          >
+                            <p className="line-clamp-2 font-medium text-foreground">{t.title}</p>
+                            <p className="mt-0.5 text-[10px] text-muted-foreground">
+                              {t.task_code} · {t.progress_percent}%
+                            </p>
+                          </Link>
+                        ))}
+                        {dFus.map((f) => (
+                          <div
+                            key={f.id}
+                            className="rounded bg-amber-100 px-1.5 py-1 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                          >
+                            <p className="line-clamp-2 font-medium">{f.instructions}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          {renderDayAgendaPanel()}
+        </TabsContent>
+
+        {/* TIMELINE VIEW */}
         <TabsContent value="timeline">
-          <Card className="shadow-card">
+          <Card>
             <CardHeader>
-              <CardTitle>Corporate Execution Timeline (IST)</CardTitle>
+              <CardTitle className="text-base">Execution Timeline (IST)</CardTitle>
               <CardDescription>
-                Day-by-day chronological feed of deliverables, video meetings, and follow-ups.
+                Chronological feed of task deadlines, meetings, and scheduled follow-ups.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {timelineGroups.length === 0 ? (
-                <p className="py-12 text-center text-sm text-muted-foreground">
+                <p className="py-12 text-center text-xs text-muted-foreground">
                   No timeline items match the selected filter.
                 </p>
               ) : (
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {timelineGroups.map((group) => {
                     const isToday = group.dateKey === todayKey;
                     const gDate = new Date(`${group.dateKey}T09:00:00+05:30`);
@@ -875,11 +992,11 @@ export function CalendarClient({
                       : format(gDate, "EEE, dd MMM yyyy");
 
                     return (
-                      <div key={group.dateKey} className="space-y-3">
+                      <div key={group.dateKey} className="space-y-2.5">
                         <div className="flex items-center gap-2">
                           <span
                             className={cn(
-                              "rounded-full px-3 py-1 font-mono text-xs font-bold",
+                              "rounded-md px-2.5 py-1 font-mono text-xs font-semibold",
                               isToday
                                 ? "bg-[#FF5800] text-white"
                                 : "bg-muted text-foreground"
@@ -891,24 +1008,21 @@ export function CalendarClient({
                           <div className="h-px flex-1 bg-border" />
                         </div>
 
-                        <div className="relative space-y-3 pl-6 before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-[2px] before:bg-gradient-to-b before:from-[#FF5800]/60 before:to-border">
-                          {group.items.map((item, idx) => (
-                            <motion.div
+                        <div className="relative space-y-2.5 pl-5 before:absolute before:bottom-2 before:left-[8px] before:top-2 before:w-px before:bg-border">
+                          {group.items.map((item) => (
+                            <div
                               key={item.id}
-                              initial={{ opacity: 0, x: -10 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.25) }}
-                              className="relative rounded-xl border border-border bg-card p-4 shadow-sm transition-all hover:border-[#FF5800]/50 hover:shadow-card"
+                              className="relative rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-indigo-500/40"
                             >
                               <span
-                                className="absolute -left-[22px] top-5 h-3.5 w-3.5 rounded-full border-2 border-background shadow-sm"
+                                className="absolute -left-[20px] top-4 h-3 w-3 rounded-full border-2 border-background"
                                 style={{ backgroundColor: item.color }}
                               />
                               <div className="flex flex-wrap items-start justify-between gap-2">
                                 <div className="min-w-0 space-y-1">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span
-                                      className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white"
+                                      className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white"
                                       style={{ backgroundColor: item.color }}
                                     >
                                       {item.badge}
@@ -921,7 +1035,7 @@ export function CalendarClient({
                                       <button
                                         type="button"
                                         onClick={() => void handleCopy(item.meetingId!, "Meeting ID")}
-                                        className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-foreground hover:bg-muted/80"
+                                        className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground hover:bg-muted/80"
                                       >
                                         ID: {item.meetingId} <Copy className="h-2.5 w-2.5" />
                                       </button>
@@ -929,30 +1043,30 @@ export function CalendarClient({
                                   </div>
                                   <Link
                                     href={item.href}
-                                    className="block text-sm font-bold text-foreground hover:text-[#FF5800]"
+                                    className="block text-sm font-medium text-foreground hover:text-indigo-600 dark:hover:text-indigo-400"
                                   >
                                     {item.title}
                                   </Link>
                                 </div>
 
                                 {item.externalUrl && (
-                                  <Button asChild size="sm">
+                                  <Button asChild size="xs">
                                     <a href={item.externalUrl} target="_blank" rel="noreferrer">
-                                      Join <ExternalLink className="h-3.5 w-3.5" />
+                                      Join <ExternalLink className="h-3 w-3" />
                                     </a>
                                   </Button>
                                 )}
                               </div>
 
                               {item.progress !== undefined && (
-                                <div className="mt-3 flex items-center gap-2">
+                                <div className="mt-2.5 flex items-center gap-2">
                                   <Progress value={item.progress} className="h-1.5" />
-                                  <span className="w-8 text-right text-[10px] font-semibold tabular-nums text-muted-foreground">
+                                  <span className="w-8 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
                                     {item.progress}%
                                   </span>
                                 </div>
                               )}
-                            </motion.div>
+                            </div>
                           ))}
                         </div>
                       </div>
