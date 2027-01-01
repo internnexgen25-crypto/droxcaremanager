@@ -123,6 +123,7 @@ interface DbTableState {
 
 function createInMemorySupabase(options?: {
   simulateMemberInsertFailure?: boolean;
+  simulateMissingCreatedByColumn?: boolean;
   useRpc?: boolean;
 }) {
   let uuidCounter = 100;
@@ -349,6 +350,20 @@ function createInMemorySupabase(options?: {
       insert(payload: Record<string, unknown> | Record<string, unknown>[]) {
         const items = Array.isArray(payload) ? payload : [payload];
         const executeInsert = () => {
+          if (
+            tableName === "projects" &&
+            options?.simulateMissingCreatedByColumn &&
+            items.some((item) => "created_by" in item)
+          ) {
+            return {
+              data: null,
+              error: {
+                message:
+                  "Could not find the 'created_by' column of 'projects' in the schema cache",
+                code: "PGRST204",
+              },
+            };
+          }
           if (tableName === "project_members" && options?.simulateMemberInsertFailure) {
             return {
               data: null,
@@ -1210,5 +1225,30 @@ describe("Phase 1: Project Creation, Employee Selection & API Endpoints", () => 
     expect(pred.totalTasks).toBe(2);
     expect(pred.completedTasks).toBe(1);
     expect(pred.completionPercent).toBe(50);
+  });
+
+  it("Handles PostgREST PGRST204 missing created_by column cleanly before migration 0018 is applied", async () => {
+    mockSupabaseClient = createInMemorySupabase({
+      useRpc: false,
+      simulateMissingCreatedByColumn: true,
+    });
+
+    const res = await createProjectWithEmployees(
+      mockSupabaseClient as never,
+      mockSessionCtx!,
+      {
+        project_name: "Pre-Migration Fallback Project",
+        project_description: "Works even if migration 0018 is not yet applied.",
+        start_date: "2027-01-21",
+        end_date: "2027-01-27",
+        employee_ids: [EMP_1_ID, EMP_2_ID],
+      }
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe(201);
+    expect(res.data?.project?.owner_id).toBe(ADMIN_ID);
+    expect(res.data?.project?.creator_name).toBe("Admin Priya");
+    expect(res.data?.project?.assigned_employee_count).toBe(2);
   });
 });

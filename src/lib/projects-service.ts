@@ -77,10 +77,27 @@ function mapZodFieldErrors(
 
 function isMissingRpcError(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
+  const msg = (err.message ?? "").toLowerCase();
   return (
     err.code === "PGRST202" ||
     err.code === "42883" ||
-    (err.message ?? "").includes("Could not find the function")
+    msg.includes("could not find the function") ||
+    (msg.includes("function") && msg.includes("does not exist"))
+  );
+}
+
+function isMissingColumnError(
+  err: { code?: string; message?: string } | null | undefined,
+  columnName: string
+): boolean {
+  if (!err) return false;
+  const msg = (err.message ?? "").toLowerCase();
+  const col = columnName.toLowerCase();
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    (msg.includes("schema cache") && msg.includes(col)) ||
+    (msg.includes("column") && msg.includes(col))
   );
 }
 
@@ -466,7 +483,7 @@ export async function createProjectWithEmployees(
       .select("id")
       .single();
 
-    if (projInsert.error?.code === "42703") {
+    if (isMissingColumnError(projInsert.error, "created_by")) {
       delete insertPayload.created_by;
       projInsert = await supabase
         .from("projects")
@@ -491,7 +508,16 @@ export async function createProjectWithEmployees(
       added_by: ctx.userId,
     }));
 
-    const membersInsert = await supabase.from("project_members").insert(memberRows);
+    let membersInsert = await supabase.from("project_members").insert(memberRows);
+    if (isMissingColumnError(membersInsert.error, "added_by")) {
+      membersInsert = await supabase.from("project_members").insert(
+        input.employeeIds.map((uid) => ({
+          project_id: createdId,
+          user_id: uid,
+          role: "member" as const,
+        }))
+      );
+    }
     if (membersInsert.error) {
       // Roll back the project row so partial creation never persists
       await supabase.from("projects").delete().eq("id", createdId);
@@ -758,7 +784,7 @@ export async function updateProjectWithEmployees(
     }
 
     if (toAdd.length > 0) {
-      const addRes = await supabase.from("project_members").upsert(
+      let addRes = await supabase.from("project_members").upsert(
         toAdd.map((uid) => ({
           project_id: projectId,
           user_id: uid,
@@ -767,6 +793,16 @@ export async function updateProjectWithEmployees(
         })),
         { onConflict: "project_id,user_id" }
       );
+      if (isMissingColumnError(addRes.error, "added_by")) {
+        addRes = await supabase.from("project_members").upsert(
+          toAdd.map((uid) => ({
+            project_id: projectId,
+            user_id: uid,
+            role: "member" as const,
+          })),
+          { onConflict: "project_id,user_id" }
+        );
+      }
       if (addRes.error) {
         return { ok: false, status: 400, message: addRes.error.message };
       }
