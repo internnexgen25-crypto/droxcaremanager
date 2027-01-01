@@ -11,6 +11,7 @@ import {
   ChevronRight,
   LayoutGrid,
   LogOut,
+  Menu,
   Monitor,
   Moon,
   Plus,
@@ -58,6 +59,7 @@ interface TopbarProps {
   initialNotifications: NotificationItem[];
   unreadCount: number;
   onUnreadCountChange: (count: number) => void;
+  onOpenMobileNav?: () => void;
 }
 
 function BreadcrumbTrail({ pathname }: { pathname: string }) {
@@ -134,6 +136,7 @@ export function Topbar({
   initialNotifications,
   unreadCount,
   onUnreadCountChange,
+  onOpenMobileNav,
 }: TopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -279,17 +282,30 @@ export function Topbar({
   return (
     <header className="glass-panel sticky top-0 z-30 border-b border-border">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        {/* Left: Brand Logo (links to Workspace) + Minimal Breadcrumbs */}
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        {/* Left: Mobile Drawer Menu + Brand Logo (mobile) + Breadcrumbs */}
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          {onOpenMobileNav && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onOpenMobileNav}
+              aria-label="Open navigation menu"
+              className="shrink-0 text-muted-foreground hover:text-foreground md:hidden"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+
           <Link
             href="/workspace"
             aria-label="Draxcare Workspace Home"
-            className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
             <DroxcareLogo />
           </Link>
 
-          <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden="true" />
+          <span className="hidden h-5 w-px bg-border sm:inline-block md:hidden" aria-hidden="true" />
 
           <div className="hidden min-w-0 sm:block">
             <React.Suspense

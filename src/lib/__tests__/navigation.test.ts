@@ -20,6 +20,12 @@ describe("simplified 4-section workspace navigation and redirects", () => {
       "People & Communication",
       "Reports & Administration",
     ]);
+    expect(WORKSPACE_SECTIONS.map((s) => s.icon)).toEqual([
+      "ClipboardList",
+      "Briefcase",
+      "Users",
+      "BarChart3",
+    ]);
 
     const taskItems = WORKSPACE_SECTIONS[0].items.map((i) => ({
       label: i.label,

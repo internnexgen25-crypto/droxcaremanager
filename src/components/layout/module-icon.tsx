@@ -3,8 +3,10 @@ import {
   Bell,
   BellRing,
   BookOpen,
+  Briefcase,
   Calendar,
   CheckSquare,
+  ClipboardList,
   FolderKanban,
   Kanban,
   LayoutGrid,
@@ -23,6 +25,8 @@ import type { ModuleIconName } from "@/lib/navigation";
 
 const ICON_MAP: Record<ModuleIconName, LucideIcon> = {
   LayoutGrid,
+  ClipboardList,
+  Briefcase,
   CheckSquare,
   Kanban,
   Calendar,

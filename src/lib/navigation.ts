@@ -3,6 +3,8 @@ import type { UserRole } from "@/types/database";
 
 export type ModuleIconName =
   | "LayoutGrid"
+  | "ClipboardList"
+  | "Briefcase"
   | "CheckSquare"
   | "Kanban"
   | "Calendar"
@@ -59,7 +61,7 @@ export const WORKSPACE_SECTIONS: WorkspaceSection[] = [
     id: "task_management",
     title: "Task Management",
     description: "Create, assign, organize, and track tasks and deadlines across your team.",
-    icon: "CheckSquare",
+    icon: "ClipboardList",
     accent: "orange",
     items: [
       {
@@ -89,7 +91,7 @@ export const WORKSPACE_SECTIONS: WorkspaceSection[] = [
     id: "projects_operations",
     title: "Projects & Operations",
     description: "Coordinate active projects, scheduled follow-ups, client meetings, and sales.",
-    icon: "FolderKanban",
+    icon: "Briefcase",
     items: [
       {
         id: "projects",
