@@ -66,12 +66,13 @@ export const TaskCard = React.memo(function TaskCard({
               </span>
             )}
           </div>
-          <Link
-            href={`/tasks/${task.id}`}
-            className="mt-1 block text-sm font-semibold text-foreground hover:text-indigo-600"
+          <button
+            type="button"
+            onClick={() => onInspect(task)}
+            className="mt-1 block text-left text-sm font-semibold text-foreground hover:text-[#6965C9]"
           >
             {task.title}
-          </Link>
+          </button>
           {task.description && (
             <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
               {task.description}
@@ -146,7 +147,7 @@ export const TaskCard = React.memo(function TaskCard({
                 variant="outline"
                 onClick={() => onOpenDailyProgress(task)}
               >
-                <CalendarCheck2 className="h-3 w-3 text-[#FF5800]" />
+                <CalendarCheck2 className="h-3 w-3 text-[#F47B45]" />
                 Log Today
               </Button>
             )

@@ -55,7 +55,41 @@ export interface TeamCardData extends Team {
 export interface DirectoryMember extends Profile {
   departmentName?: string | null;
   openTasks: number;
+  completedTasks: number;
+  overdueTasks: number;
   estHours: number;
+}
+
+function getWorkloadStatus(activeTasks: number, overdueTasks: number): {
+  label: "Available" | "Steady" | "Balanced" | "Heavy Load";
+  badgeClass: string;
+} {
+  if (overdueTasks >= 2 || activeTasks >= 7) {
+    return {
+      label: "Heavy Load",
+      badgeClass:
+        "border border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300",
+    };
+  }
+  if (activeTasks >= 4 || overdueTasks === 1) {
+    return {
+      label: "Balanced",
+      badgeClass:
+        "border border-[#F47B45]/35 bg-[#FFF3ED] text-[#C85420] dark:bg-[#F47B45]/15 dark:text-[#FAB798]",
+    };
+  }
+  if (activeTasks >= 1) {
+    return {
+      label: "Steady",
+      badgeClass:
+        "border border-[#6965C9]/30 bg-[#F1F0FB] text-[#5551B3] dark:bg-[#6965C9]/20 dark:text-[#CFCDF5]",
+    };
+  }
+  return {
+    label: "Available",
+    badgeClass:
+      "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300",
+  };
 }
 
 const TEAM_COLORS = ["#2563EB", "#7C3AED", "#FF5800", "#0D9488", "#06B6D4", "#E11D48"];
@@ -81,9 +115,19 @@ export function TeamClient({
   const [memberIds, setMemberIds] = React.useState<string[]>([]);
   const [dirSearch, setDirSearch] = React.useState("");
   const [dirRole, setDirRole] = React.useState<"all" | "member" | "admin" | "super_admin">("all");
+  const [dirDept, setDirDept] = React.useState<string>("all");
+  const [workloadLayout, setWorkloadLayout] = React.useState<"table" | "cards">("table");
 
   const [manageTeam, setManageTeam] = React.useState<TeamCardData | null>(null);
   const [addMemberId, setAddMemberId] = React.useState("");
+
+  const departments = React.useMemo(() => {
+    const names = new Set<string>();
+    for (const m of directory) {
+      if (m.departmentName) names.add(m.departmentName);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [directory]);
 
   const filteredDirectory = React.useMemo(() => {
     const q = dirSearch.trim().toLowerCase();
@@ -91,6 +135,7 @@ export function TeamClient({
       if (dirRole === "member" && m.role !== "member" && m.role !== "team_lead") return false;
       if (dirRole === "admin" && m.role !== "admin" && m.role !== "manager") return false;
       if (dirRole === "super_admin" && m.role !== "super_admin") return false;
+      if (dirDept !== "all" && (m.departmentName ?? "Unassigned") !== dirDept) return false;
       if (!q) return true;
       return (
         m.full_name.toLowerCase().includes(q) ||
@@ -99,7 +144,16 @@ export function TeamClient({
         (m.departmentName?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [directory, dirSearch, dirRole]);
+  }, [directory, dirSearch, dirRole, dirDept]);
+
+  const sortedByWorkload = React.useMemo(
+    () =>
+      [...filteredDirectory].sort((a, b) => {
+        if (b.overdueTasks !== a.overdueTasks) return b.overdueTasks - a.overdueTasks;
+        return b.openTasks - a.openTasks;
+      }),
+    [filteredDirectory]
+  );
 
   async function handleCreateTeam(e: React.FormEvent) {
     e.preventDefault();
@@ -285,11 +339,250 @@ export function TeamClient({
         }
       />
 
-      <Tabs defaultValue="teams">
+      <Tabs defaultValue="workload">
         <TabsList>
+          <TabsTrigger value="workload">Team Workload ({directory.length})</TabsTrigger>
           <TabsTrigger value="teams">Team Workspaces ({teams.length})</TabsTrigger>
           <TabsTrigger value="directory">Employee Directory ({directory.length})</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="workload" className="space-y-4">
+          {/* Workload Filter & Layout Controls */}
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-60">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={dirSearch}
+                  onChange={(e) => setDirSearch(e.target.value)}
+                  placeholder="Search employee or role..."
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              <SelectField
+                value={dirDept}
+                onChange={(e) => setDirDept(e.target.value)}
+                aria-label="Filter workload by department"
+                className="h-8 w-44 text-xs"
+              >
+                <option value="all">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="hidden rounded-[10px] border border-border bg-muted/40 p-0.5 text-xs md:inline-flex">
+                <button
+                  type="button"
+                  onClick={() => setWorkloadLayout("table")}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 font-medium transition-colors",
+                    workloadLayout === "table"
+                      ? "bg-[#20212B] text-white dark:bg-[#F47B45]"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Table
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkloadLayout("cards")}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 font-medium transition-colors",
+                    workloadLayout === "cards"
+                      ? "bg-[#20212B] text-white dark:bg-[#F47B45]"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Cards
+                </button>
+              </div>
+              {canManageUsers && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/users">Manage Employees</Link>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {sortedByWorkload.length === 0 ? (
+            <EmptyState
+              icon={<Users className="h-5 w-5" />}
+              title="No matching team members"
+              description="Adjust your department or search filter to view employee capacity."
+            />
+          ) : (
+            <>
+              {workloadLayout === "table" && (
+                <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+                  <div className="overflow-x-auto">
+                    <table className="enterprise-table w-full min-w-[760px] text-left text-xs">
+                      <thead>
+                        <tr>
+                          <th className="px-4 py-2.5">Employee</th>
+                          <th className="px-3 py-2.5">Department</th>
+                          <th className="px-3 py-2.5 text-right">Active Tasks</th>
+                          <th className="px-3 py-2.5 text-right">Completed</th>
+                          <th className="px-3 py-2.5 text-right">Overdue</th>
+                          <th className="px-3 py-2.5">Workload</th>
+                          <th className="px-4 py-2.5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortedByWorkload.map((member) => {
+                          const load = getWorkloadStatus(member.openTasks, member.overdueTasks);
+                          return (
+                            <tr key={member.id}>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2.5">
+                                  <Avatar className="h-8 w-8">
+                                    <AvatarFallback className="bg-muted text-xs font-semibold">
+                                      {getInitials(member.full_name)}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-foreground">
+                                      {member.full_name}
+                                    </p>
+                                    <p className="truncate text-[11px] text-muted-foreground">
+                                      {member.designation || ROLE_META[member.role].label}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-3 text-muted-foreground">
+                                {member.departmentName || "Unassigned"}
+                              </td>
+                              <td className="px-3 py-3 text-right font-semibold tabular-nums text-foreground">
+                                {member.openTasks}
+                              </td>
+                              <td className="px-3 py-3 text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {member.completedTasks}
+                              </td>
+                              <td
+                                className={cn(
+                                  "px-3 py-3 text-right font-semibold tabular-nums",
+                                  member.overdueTasks > 0
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : "text-muted-foreground"
+                                )}
+                              >
+                                {member.overdueTasks}
+                              </td>
+                              <td className="px-3 py-3">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium",
+                                    load.badgeClass
+                                  )}
+                                >
+                                  {load.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <Button asChild size="xs" variant="ghost">
+                                  <Link href={`/tasks?q=${encodeURIComponent(member.full_name)}`}>
+                                    View Tasks
+                                  </Link>
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div
+                className={cn(
+                  "grid gap-3.5 md:grid-cols-2 xl:grid-cols-3",
+                  workloadLayout === "table" && "md:hidden"
+                )}
+              >
+                {sortedByWorkload.map((member) => {
+                  const load = getWorkloadStatus(member.openTasks, member.overdueTasks);
+                  return (
+                    <Card key={member.id} className="transition-colors hover:border-[#6965C9]/40">
+                      <CardContent className="space-y-3.5 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <Avatar className="h-9 w-9">
+                              <AvatarFallback className="bg-muted text-xs font-semibold">
+                                {getInitials(member.full_name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-foreground">
+                                {member.full_name}
+                              </p>
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {member.departmentName || member.designation || ROLE_META[member.role].label}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold",
+                              load.badgeClass
+                            )}
+                          >
+                            {load.label}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-muted/35 p-2.5 text-center">
+                          <div>
+                            <p className="text-base font-semibold tabular-nums text-foreground">
+                              {member.openTasks}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">Active</p>
+                          </div>
+                          <div>
+                            <p className="text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                              {member.completedTasks}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">Completed</p>
+                          </div>
+                          <div>
+                            <p
+                              className={cn(
+                                "text-base font-semibold tabular-nums",
+                                member.overdueTasks > 0
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : "text-muted-foreground"
+                              )}
+                            >
+                              {member.overdueTasks}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">Overdue</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[11px] text-muted-foreground">
+                            {member.estHours}h estimated open load
+                          </span>
+                          <Link
+                            href={`/tasks?q=${encodeURIComponent(member.full_name)}`}
+                            className="font-medium text-[#6965C9] hover:underline"
+                          >
+                            Inspect tasks
+                          </Link>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </TabsContent>
 
         <TabsContent value="teams">
           {teams.length === 0 ? (
@@ -487,22 +780,21 @@ export function TeamClient({
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredDirectory.map((member) => {
-                const cap = Number(member.weekly_capacity_hours || 40);
-                const utilization = Math.min(Math.round((member.estHours / cap) * 100), 100);
                 const roleMeta = ROLE_META[member.role];
+                const load = getWorkloadStatus(member.openTasks, member.overdueTasks);
                 return (
-                  <Card key={member.id} className="transition-all hover:-translate-y-0.5 hover:border-blue-500/40">
+                  <Card key={member.id} className="transition-colors hover:border-[#6965C9]/40">
                     <CardContent className="space-y-4 p-5">
                       <div className="flex items-start gap-3">
                         <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-gradient-to-br from-[#2563EB]/15 to-[#FF5800]/15 font-bold">
+                          <AvatarFallback className="bg-muted font-semibold text-foreground">
                             {getInitials(member.full_name)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <p className="truncate text-sm font-semibold">{member.full_name}</p>
-                            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", roleMeta.badgeClass)}>
+                            <span className={cn("rounded-md px-2 py-0.5 text-[10px] font-semibold", roleMeta.badgeClass)}>
                               {roleMeta.label}
                             </span>
                           </div>
@@ -513,17 +805,24 @@ export function TeamClient({
                           <p className="truncate text-[11px] text-muted-foreground">{member.email}</p>
                         </div>
                       </div>
-                      <div className="space-y-1.5 border-t border-border/70 pt-3">
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>{member.openTasks} open tasks · {member.estHours}h est.</span>
-                          <span className="font-semibold tabular-nums text-foreground">{utilization}%</span>
-                        </div>
-                        <Progress value={utilization} />
+                      <div className="flex items-center justify-between border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                        <span>
+                          {member.openTasks} active · {member.completedTasks} done
+                          {member.overdueTasks > 0 ? ` · ${member.overdueTasks} overdue` : ""}
+                        </span>
+                        <span className={cn("rounded-md px-2 py-0.5 text-[10px] font-semibold", load.badgeClass)}>
+                          {load.label}
+                        </span>
                       </div>
-                      <div className="flex justify-end">
+                      <div className="flex justify-end gap-2">
+                        <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                          <Link href={`/tasks?q=${encodeURIComponent(member.full_name)}`}>
+                            View Tasks
+                          </Link>
+                        </Button>
                         <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
                           <Link href="/chat">
-                            <MessageCircle className="h-3.5 w-3.5 text-[#2563EB]" />
+                            <MessageCircle className="h-3.5 w-3.5 text-[#6965C9]" />
                             Message
                           </Link>
                         </Button>

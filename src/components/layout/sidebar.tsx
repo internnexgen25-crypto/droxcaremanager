@@ -133,13 +133,13 @@ export function SidebarSectionNav({
                 aria-expanded={isSubmenuOpen}
                 aria-label={section.title}
                 className={cn(
-                  "group relative flex h-10 w-full items-center rounded-lg text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70",
+                  "group relative flex h-10 w-full items-center rounded-[10px] text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80",
                   isActiveParent
                     ? isHovered || isSubmenuOpen
-                      ? "bg-indigo-500/24 text-white ring-1 ring-inset ring-indigo-400/45"
-                      : "bg-indigo-500/18 text-white ring-1 ring-inset ring-indigo-400/30"
+                      ? "bg-[#6965C9]/22 text-white ring-1 ring-inset ring-[#6965C9]/45"
+                      : "bg-[#6965C9]/16 text-white ring-1 ring-inset ring-[#6965C9]/30"
                     : isHovered || isSubmenuOpen
-                      ? "bg-white/[0.09] text-white ring-1 ring-inset ring-white/15"
+                      ? "bg-white/[0.08] text-white ring-1 ring-inset ring-white/12"
                       : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                 )}
               >
@@ -149,21 +149,21 @@ export function SidebarSectionNav({
                     aria-hidden="true"
                     className={cn(
                       "absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full",
-                      section.accent === "orange" ? "bg-[#FF5800]" : "bg-indigo-400"
+                      section.accent === "orange" ? "bg-[#F47B45]" : "bg-[#6965C9]"
                     )}
                   />
                 )}
 
-                {/* Fixed 40px icon column so icon never shifts during width animation */}
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                {/* Fixed 48px icon column so icon stays centered in 72px rail (12px + 48px + 12px) */}
+                <span className="flex h-10 w-12 shrink-0 items-center justify-center">
                   <ModuleIcon
                     name={section.icon}
                     className={cn(
                       "h-[18px] w-[18px] transition-colors duration-150",
                       isActiveParent
                         ? section.accent === "orange"
-                          ? "text-[#FF5800]"
-                          : "text-indigo-300"
+                          ? "text-[#F47B45]"
+                          : "text-[#A7A4E9]"
                         : isHovered || isSubmenuOpen
                           ? "text-white"
                           : "text-slate-400 group-hover:text-slate-100"
@@ -205,7 +205,7 @@ export function SidebarSectionNav({
               aria-hidden={!isSubmenuOpen}
             >
               <div className="overflow-hidden">
-                <ul className="ml-5 space-y-0.5 border-l border-slate-700/70 pl-3 py-0.5">
+                <ul className="ml-6 space-y-0.5 border-l border-white/10 pl-3 py-0.5">
                   {section.items.map((item) => {
                     const active = isItemActive(item.href, pathname, activeModuleHref);
                     const isNotifications = item.id === "notifications";
@@ -217,9 +217,9 @@ export function SidebarSectionNav({
                           tabIndex={isSubmenuOpen ? 0 : -1}
                           onClick={onNavigate}
                           className={cn(
-                            "group/item flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70",
+                            "group/item flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80",
                             active
-                              ? "bg-indigo-500/20 text-white"
+                              ? "bg-[#6965C9]/22 text-white"
                               : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                           )}
                         >
@@ -229,7 +229,7 @@ export function SidebarSectionNav({
                               className={cn(
                                 "h-3.5 w-3.5 shrink-0",
                                 active
-                                  ? "text-indigo-300"
+                                  ? "text-[#F47B45]"
                                   : "text-slate-500 group-hover/item:text-slate-200"
                               )}
                             />
@@ -237,7 +237,7 @@ export function SidebarSectionNav({
                           </span>
 
                           {isNotifications && unreadCount > 0 && (
-                            <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#FF5800] px-1 text-[10px] font-semibold text-white">
+                            <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#F47B45] px-1 text-[10px] font-semibold text-white">
                               {unreadCount > 99 ? "99+" : unreadCount}
                             </span>
                           )}
@@ -428,25 +428,25 @@ export function Sidebar({
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className={cn(
-          "fixed bottom-0 left-0 top-0 z-40 hidden h-dvh flex-col overflow-hidden border-r border-slate-800/90 bg-[#10141D] text-slate-200 transition-[width,box-shadow] duration-200 ease-out md:flex",
-          expanded ? "w-[248px]" : "w-[64px]",
-          isOverlayFloating && "shadow-[12px_0_32px_-8px_rgba(2,6,23,0.55)]"
+          "fixed bottom-0 left-0 top-0 z-40 hidden h-dvh flex-col overflow-hidden border-r border-white/[0.07] bg-[#171923] text-slate-200 transition-[width,box-shadow] duration-200 ease-out md:flex",
+          expanded ? "w-[240px]" : "w-[72px]",
+          isOverlayFloating && "shadow-[12px_0_32px_-8px_rgba(16,18,26,0.48)]"
         )}
       >
         {/* Top Brand Row + Pin/Lock Control */}
-        <div className="flex h-14 shrink-0 items-center border-b border-slate-800/80 px-3">
+        <div className="flex h-14 shrink-0 items-center border-b border-white/[0.07] px-3">
           <Link
             href="/workspace"
             onClick={handleNavigate}
             aria-label="Draxcare Workspace Home"
-            className="flex min-w-0 flex-1 items-center rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70"
+            className="flex min-w-0 flex-1 items-center rounded-[10px] py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80"
           >
-            <span className="flex h-8 w-10 shrink-0 items-center justify-center">
+            <span className="flex h-8 w-12 shrink-0 items-center justify-center">
               <DroxcareMark className="h-7 w-7" />
             </span>
             <span
               className={cn(
-                "flex min-w-0 flex-col whitespace-nowrap pl-1 transition-opacity duration-150",
+                "flex min-w-0 flex-col whitespace-nowrap pl-0.5 transition-opacity duration-150",
                 expanded
                   ? "opacity-100"
                   : "pointer-events-none w-0 overflow-hidden opacity-0"
@@ -471,9 +471,9 @@ export function Sidebar({
                 aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
                 aria-pressed={pinned}
                 className={cn(
-                  "hidden h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 lg:inline-flex",
+                  "hidden h-7 w-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80 lg:inline-flex",
                   pinned
-                    ? "bg-[#FF5800]/15 text-[#FF5800] ring-1 ring-[#FF5800]/35 hover:bg-[#FF5800]/25"
+                    ? "bg-[#F47B45]/18 text-[#F47B45] ring-1 ring-[#F47B45]/40 hover:bg-[#F47B45]/25"
                     : "text-slate-400 hover:bg-white/[0.08] hover:text-white"
                 )}
               >
@@ -510,25 +510,25 @@ export function Sidebar({
               onClick={handleNavigate}
               aria-label="Workspace"
               className={cn(
-                "group relative flex h-10 w-full items-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70",
+                "group relative flex h-10 w-full items-center rounded-[10px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80",
                 isWorkspaceActive
-                  ? "bg-indigo-500/18 text-white ring-1 ring-inset ring-indigo-400/30"
+                  ? "bg-[#6965C9]/18 text-white ring-1 ring-inset ring-[#6965C9]/35"
                   : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
               )}
             >
               {isWorkspaceActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#FF5800]"
+                  className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#F47B45]"
                 />
               )}
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+              <span className="flex h-10 w-12 shrink-0 items-center justify-center">
                 <LayoutGrid
                   aria-hidden="true"
                   className={cn(
                     "h-[18px] w-[18px] transition-colors",
                     isWorkspaceActive
-                      ? "text-[#FF5800]"
+                      ? "text-[#F47B45]"
                       : "text-slate-400 group-hover:text-slate-100"
                   )}
                 />
@@ -548,7 +548,7 @@ export function Sidebar({
 
           <div
             aria-hidden="true"
-            className="my-2.5 border-t border-slate-800/80"
+            className="my-2.5 border-t border-white/[0.07]"
           />
 
           {/* Four Primary Navigation Sections */}
@@ -568,7 +568,7 @@ export function Sidebar({
         </nav>
 
         {/* Bottom Settings Shortcut & Expanded Profile Role Hint */}
-        <div className="shrink-0 border-t border-slate-800/80 px-3 py-2.5">
+        <div className="shrink-0 border-t border-white/[0.07] px-3 py-2.5">
           {canAccessSettings && (
             <SidebarTooltip label="Settings" active={!expanded}>
               <Link
@@ -576,19 +576,19 @@ export function Sidebar({
                 onClick={handleNavigate}
                 aria-label="Settings"
                 className={cn(
-                  "group relative flex h-10 w-full items-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70",
+                  "group relative flex h-10 w-full items-center rounded-[10px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80",
                   isSettingsActive
-                    ? "bg-indigo-500/18 text-white ring-1 ring-inset ring-indigo-400/30"
+                    ? "bg-[#6965C9]/18 text-white ring-1 ring-inset ring-[#6965C9]/35"
                     : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                 )}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <span className="flex h-10 w-12 shrink-0 items-center justify-center">
                   <Settings
                     aria-hidden="true"
                     className={cn(
                       "h-[18px] w-[18px] transition-colors",
                       isSettingsActive
-                        ? "text-indigo-300"
+                        ? "text-[#F47B45]"
                         : "text-slate-400 group-hover:text-slate-100"
                     )}
                   />

@@ -30,9 +30,9 @@ const TONE_ACCENT: Record<
     spark: "#64748B",
   },
   indigo: {
-    iconWrap: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400",
-    badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
-    spark: "#4F46E5",
+    iconWrap: "bg-[#F1F0FB] text-[#6965C9] dark:bg-[#6965C9]/20 dark:text-[#ABA8EE]",
+    badge: "bg-[#F1F0FB] text-[#5551B3] dark:bg-[#6965C9]/25 dark:text-[#ABA8EE]",
+    spark: "#6965C9",
   },
   blue: {
     iconWrap: "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400",
@@ -40,9 +40,9 @@ const TONE_ACCENT: Record<
     spark: "#3B82F6",
   },
   orange: {
-    iconWrap: "bg-[#FFF2EA] text-[#FF5800] dark:bg-[#FF5800]/15 dark:text-[#FF7A33]",
-    badge: "bg-[#FFF2EA] text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80]",
-    spark: "#FF5800",
+    iconWrap: "bg-[#FFF3ED] text-[#F47B45] dark:bg-[#F47B45]/15 dark:text-[#FAB798]",
+    badge: "bg-[#FFF3ED] text-[#C85420] dark:bg-[#F47B45]/20 dark:text-[#FAB798]",
+    spark: "#F47B45",
   },
   amber: {
     iconWrap: "bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400",
@@ -81,7 +81,7 @@ export function KpiCard({
   const styles = TONE_ACCENT[tone];
 
   const card = (
-    <div className="group flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:border-indigo-500/40">
+    <div className="group flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-[0_1px_2px_rgba(32,33,43,0.03)] transition-[border-color,box-shadow] duration-150 hover:border-[#6965C9]/45 hover:shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-1">

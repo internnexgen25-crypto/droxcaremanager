@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FilterX, Search } from "lucide-react";
+import { CalendarDays, FilterX, Kanban, List, Search } from "lucide-react";
 import {
   type TaskDateFilter,
   type TaskFilterState,
@@ -14,7 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 
+export type TaskViewMode = "list" | "kanban" | "calendar";
+
 interface TaskFiltersProps {
+  view: TaskViewMode;
+  onViewChange: (view: TaskViewMode) => void;
   filters: TaskFilterState;
   searchInput: string;
   onSearchInputChange: (val: string) => void;
@@ -27,6 +31,8 @@ interface TaskFiltersProps {
 }
 
 export function TaskFilters({
+  view,
+  onViewChange,
   filters,
   searchInput,
   onSearchInputChange,
@@ -49,53 +55,108 @@ export function TaskFilters({
 
   const scopes: { key: TaskScope; label: string }[] = [
     { key: "all", label: "All Tasks" },
-    { key: "assigned_to_me", label: "Assigned to Me" },
+    { key: "assigned_to_me", label: "My Tasks" },
     { key: "assigned_by_me", label: "Assigned by Me" },
   ];
 
+  const views: { key: TaskViewMode; label: string; icon: React.ReactNode }[] = [
+    { key: "list", label: "List", icon: <List className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { key: "kanban", label: "Kanban", icon: <Kanban className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { key: "calendar", label: "Calendar", icon: <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" /> },
+  ];
+
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-card p-3.5 sm:p-4">
-      {/* Scope Switcher + Search + Sort */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div
-          role="tablist"
-          aria-label="Task ownership views"
-          className="inline-flex w-full overflow-x-auto rounded-lg border border-border bg-muted/40 p-1 sm:w-auto"
-        >
-          {scopes.map((s) => {
-            const active = filters.scope === s.key;
-            return (
-              <button
-                key={s.key}
-                role="tab"
-                type="button"
-                aria-selected={active}
-                onClick={() => onUpdateFilter("scope", s.key)}
-                className={cn(
-                  "flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                  active
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span>{s.label}</span>
-                <span
+    <div className="space-y-3 rounded-xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgba(32,33,43,0.03)] sm:p-4">
+      {/* Top Bar: Ownership Scope Switcher + Search + Sort + View Selector */}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Task ownership views"
+            className="inline-flex overflow-x-auto rounded-[10px] border border-border bg-muted/45 p-0.5"
+          >
+            {scopes.map((s) => {
+              const active = filters.scope === s.key;
+              return (
+                <button
+                  key={s.key}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => onUpdateFilter("scope", s.key)}
                   className={cn(
-                    "rounded px-1.5 py-0.5 text-[10px] tabular-nums",
+                    "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
                     active
-                      ? "bg-[#FFF2EA] text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80]"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  {scopeCounts[s.key]}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{s.label}</span>
+                  <span
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[10px] tabular-nums",
+                      active
+                        ? "bg-[#FFF3ED] text-[#C85420] dark:bg-[#F47B45]/20 dark:text-[#FAB798]"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {scopeCounts[s.key]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Triage Status Chips */}
+          <div className="hidden flex-wrap items-center gap-1 sm:flex">
+            {(
+              [
+                { key: "pending", label: "Pending" },
+                { key: "in_progress", label: "In Progress" },
+                { key: "completed", label: "Completed" },
+              ] as const
+            ).map((chip) => {
+              const active = filters.status === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() =>
+                    onUpdateFilter("status", active ? "all" : chip.key)
+                  }
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                    active
+                      ? "border-[#6965C9] bg-[#F1F0FB] text-[#5551B3] dark:bg-[#6965C9]/20 dark:text-[#CFCDF5]"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateFilter(
+                  "dateFilter",
+                  filters.dateFilter === "overdue" ? "all" : "overdue"
+                )
+              }
+              className={cn(
+                "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                filters.dateFilter === "overdue"
+                  ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Overdue
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-2 sm:flex-row lg:max-w-lg">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:w-56 sm:flex-initial">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -104,23 +165,52 @@ export function TaskFilters({
               type="search"
               value={searchInput}
               onChange={(e) => onSearchInputChange(e.target.value)}
-              placeholder="Search code, title, assignee, project..."
+              placeholder="Search code, title, assignee..."
               aria-label="Search tasks"
-              className="h-9 pl-8 text-xs"
+              className="h-8 pl-8 text-xs"
             />
           </div>
+
           <SelectField
             value={filters.sort}
             onChange={(e) => onUpdateFilter("sort", e.target.value as TaskSortKey)}
             aria-label="Sort tasks"
-            className="h-9 text-xs sm:w-44"
+            className="h-8 w-36 text-xs"
           >
             <option value="deadline_asc">Sort: Deadline</option>
             <option value="priority_desc">Sort: Priority</option>
-            <option value="created_desc">Sort: Newest Created</option>
-            <option value="updated_desc">Sort: Recently Updated</option>
+            <option value="created_desc">Sort: Newest</option>
+            <option value="updated_desc">Sort: Updated</option>
             <option value="title_asc">Sort: Title (A–Z)</option>
           </SelectField>
+
+          {/* Segmented View Selector */}
+          <div
+            role="group"
+            aria-label="Task view mode"
+            className="inline-flex rounded-[10px] border border-border bg-muted/45 p-0.5"
+          >
+            {views.map((v) => {
+              const active = view === v.key;
+              return (
+                <button
+                  key={v.key}
+                  type="button"
+                  onClick={() => onViewChange(v.key)}
+                  aria-pressed={active}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "bg-[#20212B] text-white shadow-sm dark:bg-[#F47B45]"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {v.icon}
+                  <span>{v.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -214,7 +304,8 @@ export function TaskFilters({
       {activeFilterCount > 0 && (
         <div className="flex items-center justify-between border-t border-border pt-2.5 text-xs">
           <span className="text-muted-foreground">
-            {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"} active
+            {activeFilterCount} filter{activeFilterCount === 1 ? "" : "s"} active across{" "}
+            <strong className="font-medium text-foreground capitalize">{view}</strong> view
           </span>
           <Button
             type="button"

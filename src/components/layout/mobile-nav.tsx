@@ -74,7 +74,7 @@ export function MobileNav({
         />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed bottom-0 left-0 top-0 z-50 flex h-dvh w-[min(272px,82vw)] flex-col border-r border-slate-800/90 bg-[#10141D] text-slate-200 shadow-2xl duration-200 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left md:hidden"
+          className="fixed bottom-0 left-0 top-0 z-50 flex h-dvh w-[min(272px,82vw)] flex-col border-r border-white/[0.08] bg-[#171923] text-slate-200 shadow-2xl duration-200 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left md:hidden"
         >
           <DialogPrimitive.Title className="sr-only">
             Draxcare Navigation Menu
@@ -117,24 +117,24 @@ export function MobileNav({
               href="/workspace"
               onClick={handleNavigate}
               className={cn(
-                "relative flex h-10 w-full items-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70",
+                "relative flex h-10 w-full items-center rounded-[10px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6965C9]/80",
                 isWorkspaceActive
-                  ? "bg-indigo-500/18 text-white ring-1 ring-inset ring-indigo-400/30"
+                  ? "bg-[#6965C9]/18 text-white ring-1 ring-inset ring-[#6965C9]/35"
                   : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
               )}
             >
               {isWorkspaceActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#FF5800]"
+                  className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#F47B45]"
                 />
               )}
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+              <span className="flex h-10 w-12 shrink-0 items-center justify-center">
                 <LayoutGrid
                   aria-hidden="true"
                   className={cn(
                     "h-[18px] w-[18px]",
-                    isWorkspaceActive ? "text-[#FF5800]" : "text-slate-400"
+                    isWorkspaceActive ? "text-[#F47B45]" : "text-slate-400"
                   )}
                 />
               </span>
@@ -143,7 +143,7 @@ export function MobileNav({
 
             <div
               aria-hidden="true"
-              className="my-2.5 border-t border-slate-800/80"
+              className="my-2.5 border-t border-white/[0.07]"
             />
 
             <SidebarSectionNav
@@ -173,12 +173,12 @@ export function MobileNav({
                     : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                 )}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <span className="flex h-10 w-12 shrink-0 items-center justify-center">
                   <Settings
                     aria-hidden="true"
                     className={cn(
                       "h-[18px] w-[18px]",
-                      isSettingsActive ? "text-indigo-300" : "text-slate-400"
+                      isSettingsActive ? "text-[#F47B45]" : "text-slate-400"
                     )}
                   />
                 </span>

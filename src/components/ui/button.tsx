@@ -6,27 +6,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[#FF5800] text-white shadow-sm hover:bg-[#E04D00] active:bg-[#CC4600]",
+          "bg-[#F47B45] text-white shadow-sm hover:bg-[#E46932] active:bg-[#D55C26]",
         indigo:
-          "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600",
+          "bg-[#6965C9] text-white shadow-sm hover:bg-[#5955B8] dark:bg-[#6965C9] dark:hover:bg-[#7A76D6]",
         gradient:
-          "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600",
+          "bg-[#6965C9] text-white shadow-sm hover:bg-[#5955B8] dark:bg-[#6965C9] dark:hover:bg-[#7A76D6]",
         dark:
-          "bg-slate-900 text-white shadow-sm hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500",
+          "bg-[#20212B] text-white shadow-sm hover:bg-[#2C2E3C] dark:bg-[#6965C9] dark:hover:bg-[#5955B8]",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-border bg-card text-foreground shadow-sm hover:bg-muted/70 hover:border-foreground/20",
+          "border border-border bg-card text-foreground shadow-[0_1px_1px_rgba(32,33,43,0.03)] hover:bg-muted/70 hover:border-foreground/20",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:
           "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-        link: "text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400",
+        link: "text-[#6965C9] underline-offset-4 hover:underline dark:text-[#9894E8]",
       },
       size: {
         default: "h-9 px-3.5 py-2",

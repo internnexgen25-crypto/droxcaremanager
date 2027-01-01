@@ -12,16 +12,16 @@ const LINEAR_STATUS_STYLE: Record<TaskStatus, { pill: string; dot: string }> = {
     dot: "bg-amber-500",
   },
   in_progress: {
-    pill: "bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60",
-    dot: "bg-blue-500",
+    pill: "bg-[#F1F0FB] text-[#5551B3] border-[#6965C9]/25 dark:bg-[#6965C9]/20 dark:text-[#ABA8EE] dark:border-[#6965C9]/40",
+    dot: "bg-[#6965C9]",
   },
   on_hold: {
     pill: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
     dot: "bg-slate-500",
   },
   under_review: {
-    pill: "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/60",
-    dot: "bg-violet-500",
+    pill: "bg-[#FFF3ED] text-[#C85420] border-[#F47B45]/30 dark:bg-[#F47B45]/15 dark:text-[#FAB798] dark:border-[#F47B45]/35",
+    dot: "bg-[#F47B45]",
   },
   completed: {
     pill: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60",

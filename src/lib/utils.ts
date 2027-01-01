@@ -59,17 +59,17 @@ export const ROLE_META: Record<UserRole, { label: string; description: string; b
   super_admin: {
     label: "Super Admin",
     description: "Full access across all workspaces, user roles, reports, and system settings.",
-    badgeClass: "bg-[#121214] text-white dark:bg-[#FF5800] dark:text-white",
+    badgeClass: "bg-[#20212B] text-white dark:bg-[#F47B45] dark:text-white",
   },
   admin: {
     label: "Admin",
     description: "Manage employees, departments, projects, tasks, reports, and operational settings.",
-    badgeClass: "bg-[#FFF2EA] text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80] border border-[#FFAC80]/70 dark:border-[#FF5800]/40",
+    badgeClass: "bg-[#FFF3ED] text-[#C85420] dark:bg-[#F47B45]/20 dark:text-[#FAB798] border border-[#F47B45]/35",
   },
   manager: {
     label: "Manager",
     description: "Manage assigned teams, delegate tasks, approve extensions, and review reports.",
-    badgeClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60",
+    badgeClass: "bg-[#F1F0FB] text-[#5551B3] dark:bg-[#6965C9]/20 dark:text-[#ABA8EE] border border-[#6965C9]/30",
   },
   team_lead: {
     label: "Team Lead",
@@ -107,12 +107,12 @@ export const PRIORITY_META: Record<
   },
   high: {
     label: "High",
-    color: "#FF5800",
-    softBg: "#FFF2EA",
-    dotClass: "bg-[#FF5800]",
+    color: "#F47B45",
+    softBg: "#FFF3ED",
+    dotClass: "bg-[#F47B45]",
     badgeClass:
-      "bg-[#FFF2EA] text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80] border border-[#FFAC80] dark:border-[#FF5800]/50 font-semibold",
-    stripeClass: "border-l-[3px] border-l-[#FF5800]",
+      "bg-[#FFF3ED] text-[#C85420] dark:bg-[#F47B45]/20 dark:text-[#FAB798] border border-[#F47B45]/35 font-semibold",
+    stripeClass: "border-l-[3px] border-l-[#F47B45]",
     rank: 3,
   },
   medium: {
@@ -163,8 +163,8 @@ export const STATUS_META: Record<
   },
   under_review: {
     label: "Under Review",
-    dotClass: "bg-[#FF5800]",
-    badgeClass: "bg-[#FFF2EA] text-[#C94500] dark:bg-[#FF5800]/20 dark:text-[#FFAC80] border border-[#FFAC80]/70 dark:border-[#FF5800]/40",
+    dotClass: "bg-[#6965C9]",
+    badgeClass: "bg-[#F1F0FB] text-[#5551B3] dark:bg-[#6965C9]/20 dark:text-[#ABA8EE] border border-[#6965C9]/30",
   },
   completed: {
     label: "Completed",
@@ -180,10 +180,10 @@ export const STATUS_META: Record<
 
 export const KANBAN_COLUMNS: { status: TaskStatus; title: string; accent: string }[] = [
   { status: "pending", title: "Pending", accent: "bg-amber-500" },
-  { status: "in_progress", title: "In Progress", accent: "bg-blue-600" },
-  { status: "on_hold", title: "On Hold", accent: "bg-slate-500" },
-  { status: "under_review", title: "Under Review", accent: "bg-[#FF5800]" },
-  { status: "completed", title: "Completed", accent: "bg-emerald-600" },
+  { status: "in_progress", title: "In Progress", accent: "bg-[#6965C9]" },
+  { status: "on_hold", title: "On Hold", accent: "bg-slate-400" },
+  { status: "under_review", title: "Under Review", accent: "bg-[#F47B45]" },
+  { status: "completed", title: "Completed", accent: "bg-emerald-500" },
 ];
 
 export const FOLLOW_UP_STATUS_META: Record<

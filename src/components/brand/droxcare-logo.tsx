@@ -21,8 +21,8 @@ export function DroxcareMark({
       className={cn("h-8 w-8 shrink-0 transition-transform duration-150 hover:scale-105", className)}
       aria-hidden="true"
     >
-      <path d="M2 2H68L98 32V68L68 98V32H34L2 2Z" fill="#FF5800" />
-      <path d="M2 32H34V68H48L68 98H2V32Z" fill="#FF5800" />
+      <path d="M2 2H68L98 32V68L68 98V32H34L2 2Z" fill="#F47B45" />
+      <path d="M2 32H34V68H48L68 98H2V32Z" fill="#F47B45" />
     </svg>
   );
 }

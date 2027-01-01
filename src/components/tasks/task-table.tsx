@@ -99,12 +99,13 @@ export const TaskTable = React.memo(function TaskTable({
                         </span>
                       )}
                     </div>
-                    <Link
-                      href={`/tasks/${task.id}`}
-                      className="mt-0.5 block truncate text-[13px] font-medium text-foreground hover:text-indigo-600 dark:hover:text-indigo-400"
+                    <button
+                      type="button"
+                      onClick={() => onInspect(task)}
+                      className="mt-0.5 block max-w-full truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-[#6965C9]"
                     >
                       {task.title}
-                    </Link>
+                    </button>
                     {task.description && (
                       <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
                         {task.description}
@@ -193,7 +194,7 @@ export const TaskTable = React.memo(function TaskTable({
                           variant="outline"
                           onClick={() => onOpenDailyProgress(task)}
                         >
-                          <CalendarCheck2 className="h-3 w-3 text-[#FF5800]" />
+                          <CalendarCheck2 className="h-3 w-3 text-[#F47B45]" />
                           Log Today
                         </Button>
                       ) : (

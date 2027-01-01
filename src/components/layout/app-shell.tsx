@@ -76,7 +76,7 @@ export function AppShell({
       {navigatingPulse && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-[#FF5800] opacity-85 transition-opacity"
+          className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-[#F47B45] opacity-90 transition-opacity"
         />
       )}
 
@@ -98,8 +98,8 @@ export function AppShell({
 
       <div
         className={cn(
-          "flex min-h-dvh min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out md:pl-[64px]",
-          pinned && "lg:pl-[248px]"
+          "flex min-h-dvh min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out md:pl-[72px]",
+          pinned && "lg:pl-[240px]"
         )}
       >
         <Topbar

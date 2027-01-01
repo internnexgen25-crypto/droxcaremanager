@@ -21,6 +21,7 @@ import {
   filterAndSortTasks,
   isTaskInScope,
   paginateItems,
+  type TaskDateFilter,
   type TaskFilterState,
   type TaskScope,
 } from "@/lib/task-filters";
@@ -45,7 +46,9 @@ import {
 } from "@/components/tasks/create-task-modal";
 import { TaskCard } from "@/components/tasks/task-card";
 import { TaskDetailDrawer } from "@/components/tasks/task-detail-drawer";
-import { TaskFilters } from "@/components/tasks/task-filters";
+import { TaskFilters, type TaskViewMode } from "@/components/tasks/task-filters";
+import { TasksCalendarView } from "@/components/tasks/tasks-calendar-view";
+import { TasksKanbanView } from "@/components/tasks/tasks-kanban-view";
 import { TaskTable } from "@/components/tasks/task-table";
 import type { TaskRow } from "@/components/tasks/types";
 
@@ -63,13 +66,16 @@ interface TasksClientProps {
   initialQuery?: string;
   initialScope?: TaskScope;
   initialStatus?: string;
+  initialDateFilter?: TaskDateFilter;
   initialOpenCreate?: boolean;
+  initialView?: TaskViewMode;
 }
 
 const DEFAULT_FILTERS = (
   initialQuery: string,
   initialScope: TaskScope,
-  initialStatus: string
+  initialStatus: string,
+  initialDateFilter: TaskDateFilter = "all"
 ): TaskFilterState => ({
   scope: initialScope,
   query: initialQuery,
@@ -78,7 +84,7 @@ const DEFAULT_FILTERS = (
   assigneeId: "all",
   departmentId: "all",
   projectId: "all",
-  dateFilter: "all",
+  dateFilter: initialDateFilter,
   sort: "deadline_asc",
 });
 
@@ -96,7 +102,9 @@ export function TasksClient({
   initialQuery = "",
   initialScope = "all",
   initialStatus = "all",
+  initialDateFilter = "all",
   initialOpenCreate = false,
+  initialView = "list",
 }: TasksClientProps) {
   const router = useRouter();
   const activeTodayIST = todayIST || toISTIsoDate(new Date());
@@ -105,8 +113,9 @@ export function TasksClient({
     [todayLoggedTaskIds]
   );
 
+  const [view, setView] = React.useState<TaskViewMode>(initialView);
   const [filters, setFilters] = React.useState<TaskFilterState>(() =>
-    DEFAULT_FILTERS(initialQuery, initialScope, initialStatus)
+    DEFAULT_FILTERS(initialQuery, initialScope, initialStatus, initialDateFilter)
   );
   const [searchInput, setSearchInput] = React.useState(initialQuery);
   const [page, setPage] = React.useState(1);
@@ -135,14 +144,35 @@ export function TasksClient({
       scope: initialScope,
       query: initialQuery,
       status: initialStatus,
+      dateFilter: initialDateFilter,
     }));
     setSearchInput(initialQuery);
     setPage(1);
-  }, [initialQuery, initialScope, initialStatus]);
+  }, [initialQuery, initialScope, initialStatus, initialDateFilter]);
+
+  React.useEffect(() => {
+    setView(initialView);
+  }, [initialView]);
 
   React.useEffect(() => {
     if (initialOpenCreate) setDialogOpen(true);
   }, [initialOpenCreate]);
+
+  React.useEffect(() => {
+    function handleOpenQuickCreate() {
+      setDialogOpen(true);
+    }
+    window.addEventListener("droxcare:open-create-task", handleOpenQuickCreate);
+    return () =>
+      window.removeEventListener("droxcare:open-create-task", handleOpenQuickCreate);
+  }, []);
+
+  React.useEffect(() => {
+    setInspectTask((prev) => {
+      if (!prev) return null;
+      return tasks.find((t) => t.id === prev.id) ?? prev;
+    });
+  }, [tasks]);
 
   // Debounce search text updates (200ms) for smooth typing across large datasets
   React.useEffect(() => {
@@ -259,8 +289,8 @@ export function TasksClient({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="All Tasks"
-        description="Assign deliverables, filter by ownership (All, Assigned to Me, Assigned by Me), and track IST deadlines."
+        title="Task Management"
+        description="Assign deliverables, switch seamlessly between List, Kanban, and Calendar views, and track IST deadlines."
         actions={
           <Button onClick={() => setDialogOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -270,6 +300,8 @@ export function TasksClient({
       />
 
       <TaskFilters
+        view={view}
+        onViewChange={setView}
         filters={filters}
         searchInput={searchInput}
         onSearchInputChange={setSearchInput}
@@ -298,6 +330,15 @@ export function TasksClient({
             </div>
           }
         />
+      ) : view === "kanban" ? (
+        <TasksKanbanView
+          tasks={filteredTasks}
+          pendingTaskId={pendingTaskId}
+          onStatusChange={handleStatusChange}
+          onInspect={setInspectTask}
+        />
+      ) : view === "calendar" ? (
+        <TasksCalendarView tasks={filteredTasks} onInspect={setInspectTask} />
       ) : (
         <>
           <TaskTable
@@ -401,6 +442,8 @@ export function TasksClient({
         onClose={() => setInspectTask(null)}
         onUpdated={() => router.refresh()}
         onOpenDailyProgress={openDailyProgressModal}
+        teamMembers={teamMembers}
+        canAssignOthers={canAssignOthers}
       />
 
       {/* Archive Confirmation Dialog */}

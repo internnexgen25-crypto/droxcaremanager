@@ -258,11 +258,11 @@ export function CreateTaskModal({
           <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="flex items-center gap-1.5 text-xs font-semibold">
-                <UserPlus className="h-3.5 w-3.5 text-[#FF5800]" />
+                <UserPlus className="h-3.5 w-3.5 text-[#F47B45]" />
                 Assign Employee
               </Label>
               {selectedOwner ? (
-                <div className="flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-200">
+                <div className="flex items-center gap-1.5 rounded-full border border-[#6965C9]/30 bg-[#F1F0FB] px-2.5 py-0.5 text-[11px] font-medium text-[#5551B3] dark:border-[#6965C9]/40 dark:bg-[#6965C9]/20 dark:text-[#CFCDF5]">
                   <UserAvatar name={selectedOwner.full_name} avatarUrl={selectedOwner.avatar_url} size="xs" />
                   <span>Owner: {selectedOwner.full_name}</span>
                   {canAssignOthers && (
@@ -354,7 +354,7 @@ export function CreateTaskModal({
                               className={cn(
                                 "rounded px-2 py-1 text-[10px] font-medium transition-colors",
                                 isOwner
-                                  ? "bg-indigo-600 text-white"
+                                  ? "bg-[#6965C9] text-white"
                                   : "border border-border bg-background text-muted-foreground hover:text-foreground"
                               )}
                             >
@@ -368,7 +368,7 @@ export function CreateTaskModal({
                                 className={cn(
                                   "rounded px-1.5 py-1 text-[10px] font-medium transition-colors",
                                   isCollab
-                                    ? "bg-[#FF5800] text-white"
+                                    ? "bg-[#F47B45] text-white"
                                     : "border border-border bg-background text-muted-foreground hover:text-foreground"
                                 )}
                               >
